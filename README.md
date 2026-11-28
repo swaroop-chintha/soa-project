@@ -302,4 +302,4 @@ To verify system resilience during an outage:
    ```bash
    docker compose start approval-service
    ```
-5. Subsequent claims immediately adjudicate to `APPROVED` automatically upon circuit closure.
+5. Subsequent claims immediately adjudicate to `APPROVED` automatically upon circuit closure..
