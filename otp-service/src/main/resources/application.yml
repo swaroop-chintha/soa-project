@@ -7,10 +7,10 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authdb}}
+    url: ${OTP_DATABASE_URL:${AUTH_DATABASE_URL:${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authdb}?sslmode=${DATABASE_SSLMODE:disable}}}}
     driver-class-name: org.postgresql.Driver
-    username: ${DATABASE_USERNAME:vybhavswaroop}
-    password: ${DATABASE_PASSWORD:us2005VV#}
+    username: ${DATABASE_USERNAME:aegis_admin}
+    password: ${DATABASE_PASSWORD:aegis_secure_db_password}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
       minimum-idle: 1
@@ -22,7 +22,7 @@ spring:
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
     port: ${SMTP_PORT:587}
-    username: ${MAIL_USERNAME:${SMTP_USERNAME:vybhavswaroop.chintha@gmail.com}}
+    username: ${MAIL_USERNAME:${SMTP_USERNAME:aegis.system.notification@gmail.com}}
     password: ${MAIL_APP_PASSWORD:${SMTP_PASSWORD:}}
     properties:
       mail:

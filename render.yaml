@@ -1,0 +1,290 @@
+# =============================================================================
+# AEGIS Insurance Claims Management System — Render Blueprint
+#
+# Architecture:
+#   - Eureka discovery server (private, internal only)
+#   - 5 Spring Boot microservices (private internal, routed via gateway)
+#   - API Gateway (public-facing)
+#   - Aiven PostgreSQL (external managed DB)
+#
+# IMPORTANT: Before applying this blueprint, set the following secrets in
+#   Render Dashboard → Environment Groups → aegis-secrets:
+#     DATABASE_PASSWORD   (Aiven avnadmin password)
+#     JWT_SECRET          (256-bit secret key)
+#     MAIL_APP_PASSWORD   (Gmail App Password)
+#     GOOGLE_CLIENT_SECRET
+#     OPENVERSE_CLIENT_SECRET
+#     OPENVERSE_ACCESS_TOKEN
+#     OPENROUTER_API_KEY  (optional, for AI service later)
+# =============================================================================
+
+services:
+
+  # ===========================================================================
+  # 1. Eureka Service Discovery Server (Private — internal only)
+  # ===========================================================================
+  - type: web
+    name: aegis-eureka-server
+    runtime: docker
+    dockerfilePath: ./eureka-server/Dockerfile
+    dockerContext: ./eureka-server
+    plan: starter
+    region: oregon
+    # Private service: not publicly accessible, only reachable within Render's
+    # private network at: http://aegis-eureka-server:9000
+    envVars:
+      - key: PORT
+        value: "9000"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+    healthCheckPath: /actuator/health
+    # Render private networking: set to private so other services reach it
+    # via Render internal hostname
+
+  # ===========================================================================
+  # 2. Auth Service (Private)
+  # ===========================================================================
+  - type: web
+    name: aegis-auth-service
+    runtime: docker
+    dockerfilePath: ./auth-service/Dockerfile
+    dockerContext: ./auth-service
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8084"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: DB_HOST
+        value: "aegis-production-vaibhavswaroop700-269b.c.aivencloud.com"
+      - key: DB_PORT
+        value: "15694"
+      - key: DB_NAME
+        value: "authdb"
+      - key: DATABASE_USERNAME
+        value: "avnadmin"
+      - key: DATABASE_PASSWORD
+        sync: false   # Set manually in Render dashboard — Aiven password
+      - key: DATABASE_SSLMODE
+        value: "require"
+      - key: DB_POOL_MAX_SIZE
+        value: "5"
+      - key: DB_POOL_MIN_IDLE
+        value: "1"
+      - key: JWT_SECRET
+        sync: false   # Set manually in Render dashboard
+      - key: JWT_EXPIRATION_MS
+        value: "86400000"
+      - key: MAIL_USERNAME
+        value: "aegis.system.notification@gmail.com"
+      - key: MAIL_APP_PASSWORD
+        sync: false   # Set manually in Render dashboard
+      - key: DBA_EMAIL
+        value: "maheshpavan811@gmail.com"
+      - key: AUTH_ADMIN_PASSWORD
+        sync: false   # Set manually — secure admin seed password
+      - key: AUTH_USER_PASSWORD
+        sync: false   # Set manually — secure user seed password
+      - key: GOOGLE_CLIENT_ID
+        value: "88599269343-ogjb7qjcnvomjk5qtmk894bc2o2piubm.apps.googleusercontent.com"
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false   # Set manually in Render dashboard
+      - key: GOOGLE_REDIRECT_URI
+        value: "https://aegis-api-gateway.onrender.com/login/oauth2/code/google"
+      - key: FRONTEND_URL
+        value: "https://aegis-frontend.onrender.com"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+      - key: LOG_LEVEL_APP
+        value: "INFO"
+    healthCheckPath: /actuator/health
+
+  # ===========================================================================
+  # 3. OTP Service (Private)
+  # ===========================================================================
+  - type: web
+    name: aegis-otp-service
+    runtime: docker
+    dockerfilePath: ./otp-service/Dockerfile
+    dockerContext: ./otp-service
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8089"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: DB_HOST
+        value: "aegis-production-vaibhavswaroop700-269b.c.aivencloud.com"
+      - key: DB_PORT
+        value: "15694"
+      - key: DB_NAME
+        value: "authdb"
+      - key: DATABASE_USERNAME
+        value: "avnadmin"
+      - key: DATABASE_PASSWORD
+        sync: false   # Set manually — same Aiven password
+      - key: DATABASE_SSLMODE
+        value: "require"
+      - key: DB_POOL_MAX_SIZE
+        value: "3"
+      - key: JWT_SECRET
+        sync: false   # Must match auth-service JWT_SECRET
+      - key: MAIL_USERNAME
+        value: "aegis.system.notification@gmail.com"
+      - key: MAIL_APP_PASSWORD
+        sync: false   # Set manually — Gmail App Password
+      - key: DBA_EMAIL
+        value: "maheshpavan811@gmail.com"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+    healthCheckPath: /actuator/health
+
+  # ===========================================================================
+  # 4. Policy Service (Private)
+  # ===========================================================================
+  - type: web
+    name: aegis-policy-service
+    runtime: docker
+    dockerfilePath: ./policy-service/Dockerfile
+    dockerContext: ./policy-service
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: DB_HOST
+        value: "aegis-production-vaibhavswaroop700-269b.c.aivencloud.com"
+      - key: DB_PORT
+        value: "15694"
+      - key: DB_NAME
+        value: "policy_db"
+      - key: DATABASE_USERNAME
+        value: "avnadmin"
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_SSLMODE
+        value: "require"
+      - key: DB_POOL_MAX_SIZE
+        value: "5"
+      - key: OPENVERSE_API_URL
+        value: "https://api.openverse.org/v1"
+      - key: OPENVERSE_CLIENT_ID
+        value: "LPxjWGp7Y3XMewn4q941kWrBqM953KRn9CpNky9T"
+      - key: OPENVERSE_CLIENT_SECRET
+        sync: false   # Set manually
+      - key: OPENVERSE_ACCESS_TOKEN
+        sync: false   # Set manually
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+    healthCheckPath: /actuator/health
+
+  # ===========================================================================
+  # 5. Claim Service (Private)
+  # ===========================================================================
+  - type: web
+    name: aegis-claim-service
+    runtime: docker
+    dockerfilePath: ./claim-service/Dockerfile
+    dockerContext: ./claim-service
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8082"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: DB_HOST
+        value: "aegis-production-vaibhavswaroop700-269b.c.aivencloud.com"
+      - key: DB_PORT
+        value: "15694"
+      - key: DB_NAME
+        value: "claim_db"
+      - key: DATABASE_USERNAME
+        value: "avnadmin"
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_SSLMODE
+        value: "require"
+      - key: DB_POOL_MAX_SIZE
+        value: "5"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+    healthCheckPath: /actuator/health
+
+  # ===========================================================================
+  # 6. Approval Service (Private)
+  # ===========================================================================
+  - type: web
+    name: aegis-approval-service
+    runtime: docker
+    dockerfilePath: ./approval-service/Dockerfile
+    dockerContext: ./approval-service
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8083"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: DB_HOST
+        value: "aegis-production-vaibhavswaroop700-269b.c.aivencloud.com"
+      - key: DB_PORT
+        value: "15694"
+      - key: DB_NAME
+        value: "approval_db"
+      - key: DATABASE_USERNAME
+        value: "avnadmin"
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_SSLMODE
+        value: "require"
+      - key: DB_POOL_MAX_SIZE
+        value: "5"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+    healthCheckPath: /actuator/health
+
+  # ===========================================================================
+  # 7. API Gateway (Public-facing)
+  # ===========================================================================
+  - type: web
+    name: aegis-api-gateway
+    runtime: docker
+    dockerfilePath: ./api-gateway/Dockerfile
+    dockerContext: ./api-gateway
+    plan: starter
+    region: oregon
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: SPRING_PROFILES_ACTIVE
+        value: "prod"
+      - key: EUREKA_SERVER_URL
+        value: "http://aegis-eureka-server:9000/eureka/"
+      - key: JWT_SECRET
+        sync: false   # Must match auth-service JWT_SECRET exactly
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://aegis-frontend.onrender.com,http://localhost:3000"
+      - key: AUTH_RATE_LIMIT_MAX
+        value: "30"
+      - key: AUTH_RATE_LIMIT_WINDOW
+        value: "60"
+      - key: LOG_LEVEL_ROOT
+        value: "WARN"
+      - key: LOG_LEVEL_APP
+        value: "INFO"
+    healthCheckPath: /actuator/health

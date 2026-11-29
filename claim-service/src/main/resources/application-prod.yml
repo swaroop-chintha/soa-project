@@ -1,9 +1,9 @@
 spring:
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:claim_db}}
+    url: ${CLAIM_DATABASE_URL:${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:claim_db}?sslmode=${DATABASE_SSLMODE:disable}}}
     driver-class-name: org.postgresql.Driver
     username: ${DATABASE_USERNAME:aegis_admin}
-    password: ${DATABASE_PASSWORD:CHANGE_ME_DB_PASSWORD}
+    password: ${DATABASE_PASSWORD:aegis_secure_db_password}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
       minimum-idle: ${DB_POOL_MIN_IDLE:2}

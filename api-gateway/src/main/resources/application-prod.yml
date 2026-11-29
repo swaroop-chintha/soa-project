@@ -1,0 +1,8 @@
+# Production profile for api-gateway
+# All routing is Eureka-based (lb://service-name) which works as long as EUREKA_SERVER_URL is set.
+# On Render, EUREKA_SERVER_URL will point to the internal private hostname of the eureka-server service.
+
+logging:
+  level:
+    root: WARN
+    com.aegis.gateway: INFO
