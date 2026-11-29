@@ -1,0 +1,138 @@
+### ==============================================================================
+### Aegis Claims System - 05: Database Administrator (DBA) Governance & Security
+### Target: API Gateway (http://localhost:8080) -> Auth Service (Port 8084)
+### Note: Requires valid DBA Token obtained via 2FA/MFA verification.
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Step 1: DBA Password Login (Triggers MFA)
+# @name dbaLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "dba_pavan",
+  "password": "DbaSecure2026!#"
+}
+
+@challengeId = {{dbaLogin.response.body.challengeId}}
+
+### Step 2: In a live environment with designated DBA OTP, verify challenge
+### Or supply valid dbaToken directly if already authenticated.
+@dbaToken = YOUR_DBA_JWT_TOKEN_HERE
+
+
+### ------------------------------------------------------------------------------
+### 1. Retrieve DBA Governance Overview Analytics (GET /dba/analytics/overview)
+### Expected: 200 OK (Requires ROLE_DBA_ADMIN)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/analytics/overview
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 2. List All Provisioned Administrators (GET /dba/admins)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/admins
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Provision a New Administrator Account (POST /dba/admins)
+### Expected: 201 Created (Requires ROLE_DBA_ADMIN)
+### ------------------------------------------------------------------------------
+# @name createAdmin
+POST {{baseUrl}}/dba/admins
+Authorization: Bearer {{dbaToken}}
+Content-Type: application/json
+
+{
+  "username": "sub_admin_{{$timestamp}}",
+  "email": "subadmin_{{$timestamp}}@aegis.com",
+  "fullName": "Arthur Dent",
+  "password": "AdminSecure2026!#",
+  "confirmPassword": "AdminSecure2026!#",
+  "role": "ROLE_ADMIN"
+}
+
+### Captured Provisioned Admin ID
+@adminId = {{createAdmin.response.body.id}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Retrieve Specific Administrator Details (GET /dba/admins/{id})
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/admins/{{adminId}}
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 5. Suspend / Activate Administrator Status (PATCH /dba/admins/{id}/status)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+PATCH {{baseUrl}}/dba/admins/{{adminId}}/status
+Authorization: Bearer {{dbaToken}}
+Content-Type: application/json
+
+{
+  "accountStatus": "SUSPENDED"
+}
+
+
+### ------------------------------------------------------------------------------
+### 6. Retrieve Administrator Operational Activity (GET /dba/admins/{id}/activity)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/admins/{{adminId}}/activity
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 7. Retrieve Admin Team Performance Analytics (GET /dba/analytics/admin-performance)
+### Expected: 200 OK (Aggregates approval ratios, turnaround time per admin)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/analytics/admin-performance
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 8. Query Security Audit Logs (GET /dba/audit-logs)
+### Expected: 200 OK (Returns immutable log entries)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/audit-logs?limit=25
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 9. Query High-Priority Security Events (GET /dba/security/events)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/security/events
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 10. De-provision Administrator Account (DELETE /dba/admins/{id})
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+DELETE {{baseUrl}}/dba/admins/{{adminId}}
+Authorization: Bearer {{dbaToken}}
+
+
+### ------------------------------------------------------------------------------
+### 11. Negative: Ordinary Admin Attempting DBA Action (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Using ordinary admin token to access DBA endpoint -> 403 Forbidden
+GET {{baseUrl}}/dba/audit-logs
+Authorization: Bearer {{adminAuth.response.body.token}}

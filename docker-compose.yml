@@ -1,11 +1,10 @@
-version: '3.8'
-
 networks:
   aegis-net:
     driver: bridge
 
 volumes:
   pgdata:
+  chroma_data:
 
 services:
   # ============================================================================
@@ -16,24 +15,25 @@ services:
     container_name: aegis-postgres
     environment:
       POSTGRES_USER: ${DATABASE_USERNAME:-aegis_admin}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
     volumes:
       - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-aegis_admin} -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # Service Discovery
+  # Service Discovery Server (Port 9000)
   # ============================================================================
   eureka-server:
     build:
@@ -41,22 +41,23 @@ services:
       dockerfile: Dockerfile
     container_name: aegis-eureka-server
     ports:
-      - "${EUREKA_PORT:-8761}:8761"
+      - "${EUREKA_PORT:-9000}:9000"
     environment:
-      PORT: 8761
+      PORT: 9000
       LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
       LOG_LEVEL_EUREKA: ${LOG_LEVEL_APP:-INFO}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:9000/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 25s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # Authentication Service
+  # Authentication & Authorization Service (Port 8084)
   # ============================================================================
   auth-service:
     build:
@@ -68,15 +69,29 @@ services:
     environment:
       PORT: 8084
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: authdb
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
       JWT_SECRET: ${JWT_SECRET:-d41d8cd98f00b204e9800998ecf8427e_aegis_secure_jwt_secret_key_2026_spring_boot_3_3_4}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:-admin123}
       AUTH_USER_PASSWORD: ${AUTH_USER_PASSWORD:-user123}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_APP_PASSWORD: ${MAIL_APP_PASSWORD:-}
+      DBA_EMAIL: ${DBA_EMAIL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/oauth2/callback}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
       LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
     depends_on:
       eureka-server:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
@@ -84,11 +99,52 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # Policy Service
+  # OTP Delivery Service (Port 8089)
+  # ============================================================================
+  otp-service:
+    build:
+      context: ./otp-service
+      dockerfile: Dockerfile
+    container_name: aegis-otp-service
+    ports:
+      - "${OTP_PORT:-8089}:8089"
+    environment:
+      PORT: 8089
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: authdb
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
+      JWT_SECRET: ${JWT_SECRET:-d41d8cd98f00b204e9800998ecf8427e_aegis_secure_jwt_secret_key_2026_spring_boot_3_3_4}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_APP_PASSWORD: ${MAIL_APP_PASSWORD:-}
+      DBA_EMAIL: ${DBA_EMAIL:-}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8089/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Policy Service - Primary Instance (Port 8081)
   # ============================================================================
   policy-service:
     build:
@@ -100,15 +156,18 @@ services:
     environment:
       PORT: 8081
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: policy_db
       DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
       DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
+      OPENVERSE_ACCESS_TOKEN: ${OPENVERSE_ACCESS_TOKEN:-}
+      OPENVERSE_CLIENT_ID: ${OPENVERSE_CLIENT_ID:-}
+      OPENVERSE_CLIENT_SECRET: ${OPENVERSE_CLIENT_SECRET:-}
       LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
       LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
     depends_on:
@@ -122,11 +181,54 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # Approval Service
+  # Policy Service - Replica Instance (Port 8088)
+  # ============================================================================
+  policy-service-replica:
+    build:
+      context: ./policy-service
+      dockerfile: Dockerfile
+    container_name: aegis-policy-service-replica
+    ports:
+      - "8088:8088"
+    environment:
+      PORT: 8088
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: policy_db
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
+      OPENVERSE_ACCESS_TOKEN: ${OPENVERSE_ACCESS_TOKEN:-}
+      OPENVERSE_CLIENT_ID: ${OPENVERSE_CLIENT_ID:-}
+      OPENVERSE_CLIENT_SECRET: ${OPENVERSE_CLIENT_SECRET:-}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Approval Service - Primary Instance (Port 8083)
   # ============================================================================
   approval-service:
     build:
@@ -138,12 +240,12 @@ services:
     environment:
       PORT: 8083
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: approval_db
       DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
       DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
@@ -160,11 +262,51 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # Claim Service
+  # Approval Service - Replica Instance (Port 8087)
+  # ============================================================================
+  approval-service-replica:
+    build:
+      context: ./approval-service
+      dockerfile: Dockerfile
+    container_name: aegis-approval-service-replica
+    ports:
+      - "8087:8087"
+    environment:
+      PORT: 8087
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: approval_db
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8087/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Claim Service - Primary Instance (Port 8082)
   # ============================================================================
   claim-service:
     build:
@@ -176,12 +318,12 @@ services:
     environment:
       PORT: 8082
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: claim_db
       DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
       DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
@@ -214,11 +356,122 @@ services:
       timeout: 5s
       retries: 3
       start_period: 35s
+    restart: unless-stopped
     networks:
       - aegis-net
 
   # ============================================================================
-  # API Gateway
+  # Claim Service - Replica 1 (Port 8085)
+  # ============================================================================
+  claim-service-replica-1:
+    build:
+      context: ./claim-service
+      dockerfile: Dockerfile
+    container_name: aegis-claim-service-replica-1
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: 8085
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: claim_db
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
+      TIMEOUT_POLICY_SERVICE: ${TIMEOUT_POLICY_SERVICE:-3s}
+      TIMEOUT_APPROVAL_SERVICE: ${TIMEOUT_APPROVAL_SERVICE:-3s}
+      RETRY_POLICY_MAX_ATTEMPTS: ${RETRY_POLICY_MAX_ATTEMPTS:-3}
+      RETRY_APPROVAL_MAX_ATTEMPTS: ${RETRY_APPROVAL_MAX_ATTEMPTS:-2}
+      CB_POLICY_WINDOW_SIZE: ${CB_POLICY_WINDOW_SIZE:-10}
+      CB_POLICY_MIN_CALLS: ${CB_POLICY_MIN_CALLS:-5}
+      CB_POLICY_FAIL_RATE: ${CB_POLICY_FAIL_RATE:-50}
+      CB_POLICY_WAIT_OPEN: ${CB_POLICY_WAIT_OPEN:-5s}
+      CB_APPROVAL_WINDOW_SIZE: ${CB_APPROVAL_WINDOW_SIZE:-10}
+      CB_APPROVAL_MIN_CALLS: ${CB_APPROVAL_MIN_CALLS:-5}
+      CB_APPROVAL_FAIL_RATE: ${CB_APPROVAL_FAIL_RATE:-50}
+      CB_APPROVAL_WAIT_OPEN: ${CB_APPROVAL_WAIT_OPEN:-5s}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+      approval-service:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 35s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Claim Service - Replica 2 (Port 8086)
+  # ============================================================================
+  claim-service-replica-2:
+    build:
+      context: ./claim-service
+      dockerfile: Dockerfile
+    container_name: aegis-claim-service-replica-2
+    ports:
+      - "8086:8086"
+    environment:
+      PORT: 8086
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: claim_db
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-aegis_admin}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-aegis_secure_db_password}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
+      DB_POOL_CONN_TIMEOUT: ${DB_POOL_CONN_TIMEOUT:-10000}
+      TIMEOUT_POLICY_SERVICE: ${TIMEOUT_POLICY_SERVICE:-3s}
+      TIMEOUT_APPROVAL_SERVICE: ${TIMEOUT_APPROVAL_SERVICE:-3s}
+      RETRY_POLICY_MAX_ATTEMPTS: ${RETRY_POLICY_MAX_ATTEMPTS:-3}
+      RETRY_APPROVAL_MAX_ATTEMPTS: ${RETRY_APPROVAL_MAX_ATTEMPTS:-2}
+      CB_POLICY_WINDOW_SIZE: ${CB_POLICY_WINDOW_SIZE:-10}
+      CB_POLICY_MIN_CALLS: ${CB_POLICY_MIN_CALLS:-5}
+      CB_POLICY_FAIL_RATE: ${CB_POLICY_FAIL_RATE:-50}
+      CB_POLICY_WAIT_OPEN: ${CB_POLICY_WAIT_OPEN:-5s}
+      CB_APPROVAL_WINDOW_SIZE: ${CB_APPROVAL_WINDOW_SIZE:-10}
+      CB_APPROVAL_MIN_CALLS: ${CB_APPROVAL_MIN_CALLS:-5}
+      CB_APPROVAL_FAIL_RATE: ${CB_APPROVAL_FAIL_RATE:-50}
+      CB_APPROVAL_WAIT_OPEN: ${CB_APPROVAL_WAIT_OPEN:-5s}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+      approval-service:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 35s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Unified API Gateway (Port 8080)
   # ============================================================================
   api-gateway:
     build:
@@ -229,7 +482,7 @@ services:
       - "${GATEWAY_PORT:-8080}:8080"
     environment:
       PORT: 8080
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:9000/eureka/
       JWT_SECRET: ${JWT_SECRET:-d41d8cd98f00b204e9800998ecf8427e_aegis_secure_jwt_secret_key_2026_spring_boot_3_3_4}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://localhost:8080}
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-30}
@@ -243,11 +496,71 @@ services:
         condition: service_healthy
       claim-service:
         condition: service_healthy
+      otp-service:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # AI Orchestrator Service (FastAPI, Port 8090)
+  # ============================================================================
+  aegis-ai-orchestrator:
+    build:
+      context: ./aegis-ai-orchestrator
+      dockerfile: Dockerfile
+    container_name: aegis-ai-orchestrator
+    ports:
+      - "${AI_PORT:-8090}:8090"
+    environment:
+      AI_SERVICE_PORT: 8090
+      AEGIS_API_BASE_URL: http://api-gateway:8080
+      JWT_SECRET: ${JWT_SECRET:-d41d8cd98f00b204e9800998ecf8427e_aegis_secure_jwt_secret_key_2026_spring_boot_3_3_4}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-~anthropic/claude-sonnet-latest}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      VECTOR_STORE_PATH: /app/data/chroma
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:8080"
+    volumes:
+      - chroma_data:/app/data/chroma
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - aegis-net
+
+  # ============================================================================
+  # Frontend Application (React 18 / Nginx, Port 3000)
+  # ============================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: aegis-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
     networks:
       - aegis-net

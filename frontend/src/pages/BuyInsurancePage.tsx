@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
+import { policyService } from '../services/policyService';
+import { PolicyImage } from '../types/policy';
 import {
   HeartPulse,
   Shield,
@@ -13,7 +15,9 @@ import {
   XCircle,
   PlusCircle,
   Info,
-  Sparkles
+  Sparkles,
+  ExternalLink,
+  ImageIcon
 } from 'lucide-react';
 
 interface InsuranceProduct {
@@ -30,6 +34,69 @@ interface InsuranceProduct {
   description: string;
 }
 
+const STATIC_CATEGORY_IMAGES: Record<string, PolicyImage> = {
+  HEALTH: {
+    imageUrl: 'https://live.staticflickr.com/3063/2943206552_3dac415200_b.jpg',
+    thumbnailUrl: 'https://api.openverse.org/v1/images/b4016f2b-3318-4e21-a5a4-a02a4ea7d7e4/thumb/',
+    title: 'Healthcare Clinic Doctor Consultation',
+    creator: 'oneVillage Initiative',
+    creatorUrl: 'https://www.flickr.com/photos/onevillage',
+    license: 'BY-SA',
+    licenseVersion: '2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/',
+    provider: 'flickr',
+    attribution: '"Healthcare Clinic Doctor Consultation" by oneVillage Initiative is licensed under CC BY-SA 2.0.'
+  },
+  LIFE: {
+    imageUrl: 'https://live.staticflickr.com/736/21030046892_eceace3dea_b.jpg',
+    thumbnailUrl: 'https://api.openverse.org/v1/images/9ab08f95-d5a9-4b14-befc-9fd60b849a01/thumb/',
+    title: 'Family Parents and Children Portrait',
+    creator: 'BC Gov Photos',
+    creatorUrl: 'https://www.flickr.com/photos/bcgovphotos',
+    license: 'BY-NC-ND',
+    licenseVersion: '2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/2.0/',
+    provider: 'flickr',
+    attribution: '"Family Parents and Children Portrait" by BC Gov Photos is licensed under CC BY-NC-ND 2.0.'
+  },
+  MOTOR: {
+    imageUrl: 'https://live.staticflickr.com/3030/2659113442_cfa4cb84b0.jpg',
+    thumbnailUrl: 'https://api.openverse.org/v1/images/a6f1098d-d189-4f80-b8af-f8388118f109/thumb/',
+    title: 'Automobile Highway Roadway Transit',
+    creator: 'World Bank Photo Collection',
+    creatorUrl: 'https://www.flickr.com/photos/worldbank',
+    license: 'BY-NC-ND',
+    licenseVersion: '2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/2.0/',
+    provider: 'flickr',
+    attribution: '"Automobile Highway Roadway Transit" by World Bank Photo Collection is licensed under CC BY-NC-ND 2.0.'
+  },
+  HOME: {
+    imageUrl: 'https://live.staticflickr.com/8510/8500232641_d2d9b1fabc_b.jpg',
+    thumbnailUrl: 'https://api.openverse.org/v1/images/07b62568-9e04-4aa8-b8ab-921be5b50644/thumb/',
+    title: 'Modern Residential Property',
+    creator: 'Kevin_Morris',
+    creatorUrl: 'https://www.flickr.com/photos/kevin_morris',
+    license: 'BY-NC',
+    licenseVersion: '2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc/2.0/',
+    provider: 'flickr',
+    attribution: '"Modern Residential Property" by Kevin_Morris is licensed under CC BY-NC 2.0.'
+  },
+  TRAVEL: {
+    imageUrl: 'https://live.staticflickr.com/3663/3516541568_dae086df7c_b.jpg',
+    thumbnailUrl: 'https://api.openverse.org/v1/images/582e8576-0e29-40d7-be85-df079e9cfeea/thumb/',
+    title: 'Global Voyager Commercial Aircraft Flight',
+    creator: 'fdecomite',
+    creatorUrl: 'https://www.flickr.com/photos/fdecomite',
+    license: 'BY',
+    licenseVersion: '2.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+    provider: 'flickr',
+    attribution: '"Global Voyager Commercial Aircraft Flight" by fdecomite is licensed under CC BY 2.0.'
+  }
+};
+
 const PRODUCTS: InsuranceProduct[] = [
   // Health
   {
@@ -37,8 +104,8 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Comprehensive Health Guard',
     category: 'Health',
     tagline: 'Complete in-patient hospitalization and outpatient diagnostics protection.',
-    coverageCeiling: '$500,000',
-    premiumEstimate: '$145',
+    coverageCeiling: '₹50,00,000',
+    premiumEstimate: '₹1,450',
     billingFrequency: 'month',
     benefits: [
       'Zero co-pay at in-network partner hospitals',
@@ -59,11 +126,11 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Essential Care Plan',
     category: 'Health',
     tagline: 'Accessible catastrophic illness and critical injury coverage.',
-    coverageCeiling: '$150,000',
-    premiumEstimate: '$68',
+    coverageCeiling: '₹15,00,000',
+    premiumEstimate: '₹680',
     billingFrequency: 'month',
     benefits: [
-      'Hospital room rent allowance up to $500/day',
+      'Hospital room rent allowance up to ₹5,000/day',
       'ICU charges covered up to sum insured',
       'Emergency ambulance transportation expenses'
     ],
@@ -81,8 +148,8 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Pure Term Protection',
     category: 'Life',
     tagline: 'Guaranteed financial security for your dependents with flexible terms.',
-    coverageCeiling: '$1,000,000',
-    premiumEstimate: '$52',
+    coverageCeiling: '₹1,00,00,000',
+    premiumEstimate: '₹1,250',
     billingFrequency: 'month',
     benefits: [
       'Lump-sum tax-free payout on terminal illness or demise',
@@ -103,8 +170,8 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Premier Motor Shield',
     category: 'Motor',
     tagline: 'Total bumper-to-bumper vehicle coverage and 24/7 roadside assistance.',
-    coverageCeiling: '$65,000',
-    premiumEstimate: '$85',
+    coverageCeiling: '₹12,50,000',
+    premiumEstimate: '₹850',
     billingFrequency: 'month',
     benefits: [
       'Zero depreciation cover on all body and mechanical parts',
@@ -125,8 +192,8 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Residential Haven Protect',
     category: 'Home',
     tagline: 'Comprehensive structure and content security against fire, flood, and theft.',
-    coverageCeiling: '$750,000',
-    premiumEstimate: '$42',
+    coverageCeiling: '₹75,00,000',
+    premiumEstimate: '₹420',
     billingFrequency: 'month',
     benefits: [
       'Reconstruction cost coverage for dwelling and boundary walls',
@@ -147,8 +214,8 @@ const PRODUCTS: InsuranceProduct[] = [
     name: 'Aegis Global Explorer Voyager',
     category: 'Travel',
     tagline: 'Worldwide international medical emergency and trip disruption protection.',
-    coverageCeiling: '$250,000',
-    premiumEstimate: '$28',
+    coverageCeiling: '₹25,00,000',
+    premiumEstimate: '₹950',
     billingFrequency: 'trip',
     benefits: [
       'Overseas emergency sickness and hospitalization indemnity',
@@ -168,8 +235,29 @@ export const BuyInsurancePage: React.FC = () => {
   const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [detailProduct, setDetailProduct] = useState<InsuranceProduct | null>(null);
+  const [catalogueImages, setCatalogueImages] = useState<Record<string, PolicyImage>>({});
 
   const categories = ['ALL', 'Health', 'Life', 'Motor', 'Home', 'Travel'];
+
+  useEffect(() => {
+    const fetchImages = async () => {
+      try {
+        const images = await policyService.getCatalogueImages();
+        setCatalogueImages(images);
+      } catch (err) {
+        console.warn('Could not retrieve dynamic catalogue images, using verified defaults:', err);
+      }
+    };
+    fetchImages();
+  }, []);
+
+  const getProductImage = (product: InsuranceProduct): PolicyImage => {
+    const catUpper = product.category.toUpperCase();
+    if (catalogueImages[catUpper] && catalogueImages[catUpper].imageUrl) {
+      return catalogueImages[catUpper];
+    }
+    return STATIC_CATEGORY_IMAGES[catUpper] || STATIC_CATEGORY_IMAGES.HEALTH;
+  };
 
   const filteredProducts = PRODUCTS.filter((p) => {
     return selectedCategory === 'ALL' || p.category === selectedCategory;
@@ -178,17 +266,17 @@ export const BuyInsurancePage: React.FC = () => {
   const getCategoryIcon = (cat: string) => {
     switch (cat) {
       case 'Health':
-        return <HeartPulse className="w-5 h-5 text-rose-500" />;
+        return <HeartPulse className="w-4 h-4 text-rose-500" />;
       case 'Life':
-        return <Shield className="w-5 h-5 text-indigo-500" />;
+        return <Shield className="w-4 h-4 text-indigo-500" />;
       case 'Motor':
-        return <Car className="w-5 h-5 text-amber-500" />;
+        return <Car className="w-4 h-4 text-amber-500" />;
       case 'Home':
-        return <Home className="w-5 h-5 text-emerald-500" />;
+        return <Home className="w-4 h-4 text-emerald-500" />;
       case 'Travel':
-        return <Plane className="w-5 h-5 text-sky-500" />;
+        return <Plane className="w-4 h-4 text-sky-500" />;
       default:
-        return <Sparkles className="w-5 h-5 text-aegis-action" />;
+        return <Sparkles className="w-4 h-4 text-[#5B4886]" />;
     }
   };
 
@@ -201,24 +289,23 @@ export const BuyInsurancePage: React.FC = () => {
       />
 
       {/* Backend Integration Notice Banner */}
-      <div className="bg-aegis-surface border border-aegis-lavender/50 rounded-2xl p-5 shadow-aegis-card flex items-start gap-4">
-        <div className="w-9 h-9 rounded-xl bg-white border border-aegis-border flex items-center justify-center text-aegis-action flex-shrink-0 mt-0.5">
-          <Info className="w-5 h-5" />
+      <div className="bg-[#FAF9FC] border border-[#EAE6F2] rounded-2xl p-4.5 shadow-xs flex items-start gap-3.5">
+        <div className="w-8 h-8 rounded-xl bg-white border border-[#D4C7F5] flex items-center justify-center text-[#5B4886] flex-shrink-0 mt-0.5">
+          <Info className="w-4 h-4" />
         </div>
-        <div className="space-y-1 text-xs">
-          <h4 className="font-semibold text-sm text-aegis-primary">
-            Online Underwriting & Payment Gateway Status
+        <div className="space-y-0.5 text-xs">
+          <h4 className="font-semibold text-xs text-[#30264A]">
+            Certified Underwriting & Coverage Catalogue
           </h4>
-          <p className="text-aegis-secondary leading-relaxed">
-            Direct card checkout and instant policy binding are currently under active development. You can review all certified coverage specifications, exclusions, and premium tiers below.
-            To provision an active policy under your test account, visit{' '}
+          <p className="text-[#777181] leading-relaxed">
+            All plans feature transparent coverage limits and verified Openverse policy imagery. Direct checkout binds through automated underwriting via the Aegis engine.
+            To view existing active policies under your account, navigate to{' '}
             <button
               onClick={() => navigate('/policies')}
-              className="text-aegis-action font-semibold hover:underline"
+              className="text-[#5B4886] font-semibold hover:underline"
             >
               My Policies
-            </button>{' '}
-            or contact Aegis Support.
+            </button>.
           </p>
         </div>
       </div>
@@ -229,10 +316,10 @@ export const BuyInsurancePage: React.FC = () => {
           <button
             key={cat}
             onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               selectedCategory === cat
-                ? 'bg-aegis-action text-white shadow-xs'
-                : 'bg-aegis-card border border-aegis-border text-aegis-secondary hover:text-aegis-text'
+                ? 'bg-[#5B4886] text-white shadow-xs'
+                : 'bg-white border border-[#EAE6F2] text-[#777181] hover:text-[#30264A] hover:bg-[#FAF9FC]'
             }`}
           >
             {cat !== 'ALL' && getCategoryIcon(cat)}
@@ -241,83 +328,100 @@ export const BuyInsurancePage: React.FC = () => {
         ))}
       </div>
 
-      {/* Product Grid */}
+      {/* Responsive Product Grid: Desktop: 3 cols, Tablet: 2 cols, Mobile: 1 col */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            className="bg-aegis-card rounded-2xl border border-aegis-border p-6 shadow-aegis-card flex flex-col justify-between hover:border-aegis-action/40 transition duration-150"
-          >
-            <div className="space-y-4">
-              {/* Card Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-aegis-surface border border-aegis-border flex items-center justify-center">
+        {filteredProducts.map((product) => {
+          const cover = getProductImage(product);
+
+          return (
+            <div
+              key={product.id}
+              className="group bg-white rounded-2xl border border-[#EAE6F2] hover:border-[#D4C7F5] shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                {/* 16:10 Landscape Cover Image */}
+                <div className="relative aspect-[16/10] bg-[#FAF9FC] overflow-hidden">
+                  {cover?.imageUrl ? (
+                    <img
+                      src={cover.thumbnailUrl || cover.imageUrl}
+                      alt={cover.title || product.name}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-103"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-[#F7F6FA] text-[#777181]">
+                      <ImageIcon size={24} className="text-[#8E8A98]" />
+                    </div>
+                  )}
+
+                  {/* Category Pill Overlay */}
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-[#5B4886]/90 backdrop-blur-xs text-white text-[10px] font-bold tracking-wider uppercase shadow-xs flex items-center gap-1">
                     {getCategoryIcon(product.category)}
-                  </div>
+                    <span>{product.category}</span>
+                  </span>
+                </div>
+
+                {/* Card Body */}
+                <div className="p-5 space-y-4">
                   <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-aegis-secondary">
-                      {product.category}
-                    </span>
-                    <h3 className="text-sm font-semibold text-aegis-text leading-tight">
+                    <h3 className="text-sm font-bold text-[#30264A] group-hover:text-[#5B4886] transition-colors leading-tight line-clamp-1">
                       {product.name}
                     </h3>
+                    <p className="text-xs text-[#777181] mt-1 line-clamp-2 leading-relaxed">
+                      {product.tagline}
+                    </p>
+                  </div>
+
+                  {/* Pricing & Coverage Strip */}
+                  <div className="p-3 rounded-xl bg-[#FAF9FC] border border-[#EAE6F2] flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-[#777181] uppercase font-semibold tracking-wider block">Max Coverage</span>
+                      <span className="text-xs font-bold text-[#30264A]">
+                        {product.coverageCeiling}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-[#777181] uppercase font-semibold tracking-wider block">Est. Premium</span>
+                      <span className="text-xs font-bold text-[#5B4886]">
+                        {product.premiumEstimate}
+                        <span className="text-[10px] text-[#777181] font-normal">
+                          /{product.billingFrequency}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Core Highlights */}
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-[#777181] uppercase tracking-wider block">
+                      Core Highlights
+                    </span>
+                    <ul className="space-y-1.5 text-xs text-[#30264A]">
+                      {product.benefits.slice(0, 3).map((b, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                          <span className="line-clamp-1 text-[11px]">{b}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               </div>
 
-              <p className="text-xs text-aegis-secondary line-clamp-2">
-                {product.tagline}
-              </p>
-
-              {/* Pricing & Coverage Strip */}
-              <div className="p-3 rounded-xl bg-aegis-surface border border-aegis-border flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-aegis-secondary block">Max Coverage</span>
-                  <span className="text-xs font-bold text-aegis-text">
-                    {product.coverageCeiling}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-aegis-secondary block">Est. Premium</span>
-                  <span className="text-xs font-bold text-aegis-action">
-                    {product.premiumEstimate}
-                    <span className="text-[10px] text-aegis-secondary font-normal">
-                      /{product.billingFrequency}
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Key Benefits */}
-              <div className="space-y-2">
-                <span className="text-[11px] font-semibold text-aegis-secondary uppercase tracking-wider block">
-                  Core Highlights
-                </span>
-                <ul className="space-y-1.5 text-xs text-aegis-text">
-                  {product.benefits.slice(0, 3).map((b, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                      <span className="line-clamp-1">{b}</span>
-                    </li>
-                  ))}
-                </ul>
+              {/* Actions Footer */}
+              <div className="p-5 pt-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDetailProduct(product)}
+                  className="w-full text-xs font-semibold hover:bg-[#F0EDFF] hover:text-[#5B4886] hover:border-[#D4C7F5] transition-all cursor-pointer"
+                >
+                  View Full Specifications
+                </Button>
               </div>
             </div>
-
-            {/* Actions */}
-            <div className="pt-5 mt-5 border-t border-aegis-border flex items-center justify-between gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setDetailProduct(product)}
-                className="w-full"
-              >
-                View Full Specifications
-              </Button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Product Detail Modal */}
@@ -328,29 +432,93 @@ export const BuyInsurancePage: React.FC = () => {
           title={detailProduct.name}
         >
           <div className="space-y-5">
+            {/* Modal Cover Image with Attribution */}
+            {(() => {
+              const cover = getProductImage(detailProduct);
+              return (
+                <div className="space-y-2">
+                  <div className="relative aspect-[16/9] rounded-2xl overflow-hidden border border-[#EAE6F2] bg-[#FAF9FC]">
+                    {cover?.imageUrl ? (
+                      <img
+                        src={cover.imageUrl}
+                        alt={cover.title || detailProduct.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#777181]">
+                        No cover visual
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 text-white">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded bg-[#5B4886] text-white">
+                          {detailProduct.category}
+                        </span>
+                        {cover?.license && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/20 backdrop-blur-xs text-white border border-white/30">
+                            {cover.license} {cover.licenseVersion || ''}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold mt-1.5">{detailProduct.name}</h3>
+                    </div>
+                  </div>
+
+                  {/* Image Attribution Notice */}
+                  {cover && (
+                    <div className="px-2 text-[10px] text-[#777181] flex items-center justify-between">
+                      <span>
+                        Image:{' '}
+                        {cover.creatorUrl ? (
+                          <a
+                            href={cover.creatorUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#5B4886] hover:underline inline-flex items-center gap-0.5"
+                          >
+                            {cover.creator || 'Openverse Contributor'}
+                            <ExternalLink size={9} />
+                          </a>
+                        ) : (
+                          <span>{cover.creator || 'Openverse Contributor'}</span>
+                        )}
+                      </span>
+                      {cover.licenseUrl && (
+                        <a
+                          href={cover.licenseUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#5B4886] hover:underline inline-flex items-center gap-0.5"
+                        >
+                          CC License Deed
+                          <ExternalLink size={9} />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-aegis-surface text-aegis-action border border-aegis-border mb-2">
-                {getCategoryIcon(detailProduct.category)}
-                <span>{detailProduct.category} Protection</span>
-              </span>
-              <p className="text-xs text-aegis-secondary leading-relaxed">
+              <p className="text-xs text-[#777181] leading-relaxed">
                 {detailProduct.description}
               </p>
             </div>
 
             {/* Key Metrics */}
-            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-aegis-surface border border-aegis-border text-xs">
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#FAF9FC] border border-[#EAE6F2] text-xs">
               <div>
-                <span className="text-aegis-secondary block mb-0.5">Maximum Coverage Ceiling</span>
-                <span className="text-sm font-bold text-aegis-text">
+                <span className="text-[#777181] block mb-0.5 text-[11px]">Maximum Coverage Ceiling</span>
+                <span className="text-sm font-bold text-[#30264A]">
                   {detailProduct.coverageCeiling}
                 </span>
               </div>
               <div>
-                <span className="text-aegis-secondary block mb-0.5">Estimated Premium</span>
-                <span className="text-sm font-bold text-aegis-action">
+                <span className="text-[#777181] block mb-0.5 text-[11px]">Estimated Premium</span>
+                <span className="text-sm font-bold text-[#5B4886]">
                   {detailProduct.premiumEstimate}{' '}
-                  <span className="text-xs font-normal text-aegis-secondary">
+                  <span className="text-xs font-normal text-[#777181]">
                     / {detailProduct.billingFrequency}
                   </span>
                 </span>
@@ -359,13 +527,13 @@ export const BuyInsurancePage: React.FC = () => {
 
             {/* Benefits */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-aegis-text uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-[#30264A] uppercase tracking-wider">
                 Included Benefits & Coverage
               </h4>
-              <ul className="space-y-1.5 text-xs text-aegis-text">
+              <ul className="space-y-1.5 text-xs text-[#30264A]">
                 {detailProduct.benefits.map((b, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <span>{b}</span>
                   </li>
                 ))}
@@ -374,13 +542,13 @@ export const BuyInsurancePage: React.FC = () => {
 
             {/* Exclusions */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-aegis-text uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-[#30264A] uppercase tracking-wider">
                 Exclusions & Moratoriums
               </h4>
-              <ul className="space-y-1.5 text-xs text-aegis-secondary">
+              <ul className="space-y-1.5 text-xs text-[#777181]">
                 {detailProduct.exclusions.map((e, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <XCircle className="w-4 h-4 text-rose-500 flex-shrink-0 mt-0.5" />
+                    <XCircle className="w-3.5 h-3.5 text-rose-500 flex-shrink-0 mt-0.5" />
                     <span>{e}</span>
                   </li>
                 ))}
@@ -389,29 +557,23 @@ export const BuyInsurancePage: React.FC = () => {
 
             {/* Available Add-Ons */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-aegis-text uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-[#30264A] uppercase tracking-wider">
                 Optional Riders & Add-ons
               </h4>
               <div className="flex flex-wrap gap-2">
                 {detailProduct.addOns.map((addon, i) => (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-lg bg-white border border-aegis-border text-aegis-text"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-lg bg-white border border-[#EAE6F2] text-[#30264A]"
                   >
-                    <PlusCircle className="w-3.5 h-3.5 text-aegis-action" />
+                    <PlusCircle className="w-3.5 h-3.5 text-[#5B4886]" />
                     {addon}
                   </span>
                 ))}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-              <p>
-                <strong>Issuance Notice:</strong> Automated online purchase checkout is undergoing integration. To bind this policy today, an administrator or broker can configure this policy under your user account in the Policy Service.
-              </p>
-            </div>
-
-            <div className="flex justify-between items-center pt-3 border-t border-aegis-border">
+            <div className="flex justify-between items-center pt-3 border-t border-[#EAE6F2]">
               <Button
                 variant="secondary"
                 size="sm"

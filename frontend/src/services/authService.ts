@@ -10,8 +10,8 @@ function saveSession(data: LoginResponse): UserSession {
     localStorage.setItem('token', data.token); // maintain backward compat
     const session: UserSession = {
       token: data.token,
-      username: data.username,
-      role: data.role
+      username: data.username || 'user',
+      role: data.role || 'ROLE_USER'
     };
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(session));
     return session;
@@ -23,8 +23,14 @@ export const authService = {
   async login(credentials: LoginRequest): Promise<LoginResponse> {
     const response = await api.post<LoginResponse>('/auth/login', credentials);
     const data = response.data;
-    saveSession(data);
+    if (data.token) {
+      saveSession(data);
+    }
     return data;
+  },
+
+  completeMfaSession(data: LoginResponse): UserSession {
+    return saveSession(data);
   },
 
   async register(registrationData: RegisterRequest): Promise<LoginResponse> {
@@ -57,7 +63,7 @@ export const authService = {
     if (!userStr) return null;
     try {
       return JSON.parse(userStr) as UserSession;
-      } catch {
+    } catch {
       return null;
     }
   },

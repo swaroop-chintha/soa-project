@@ -69,7 +69,7 @@ export const PoliciesPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await policyService.getPolicies();
+      const data = isAdmin ? await policyService.getPolicies() : await policyService.getMyPolicies();
       setPolicies(data);
     } catch (err: unknown) {
       setError(getErrorMessage(err));

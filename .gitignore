@@ -45,8 +45,28 @@ out/
 *.tmp
 *.bak
 *~
+*.pid
+**/*.pid
 scratch/*.log
 scratch/*.db
+
+# Databases & Vector Stores
+data/
+**/data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+venv/
+.venv/
+env/
 
 # Node / Frontend
 node_modules/

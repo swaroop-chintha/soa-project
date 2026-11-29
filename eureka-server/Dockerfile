@@ -11,9 +11,9 @@ COPY ${JAR_FILE} app.jar
 
 USER appuser
 
-EXPOSE 8761
+EXPOSE 9000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=3 \
-  CMD curl -f http://localhost:8761/actuator/health || exit 1
+  CMD curl -f http://localhost:9000/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

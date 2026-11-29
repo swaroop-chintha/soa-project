@@ -1,5 +1,24 @@
 export type PolicyStatus = 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
 
+export interface PolicyImage {
+  id?: number;
+  policyId?: number;
+  openverseId?: string;
+  imageUrl: string;
+  thumbnailUrl?: string;
+  title?: string;
+  creator?: string;
+  creatorUrl?: string;
+  sourceUrl?: string;
+  license?: string;
+  licenseVersion?: string;
+  licenseUrl?: string;
+  provider?: string;
+  attribution?: string;
+  selectedBy?: string;
+  updatedAt?: string;
+}
+
 export interface Policy {
   id: number;
   policyNumber: string;
@@ -9,6 +28,8 @@ export interface Policy {
   startDate: string;
   endDate: string;
   status: PolicyStatus;
+  coverImage?: PolicyImage;
+  friendlyTitle?: string;
 }
 
 export interface PolicyRequest {

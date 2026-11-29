@@ -8,6 +8,7 @@ import { getErrorMessage } from '../services/api';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { ClaimStatusTimeline } from '../components/ClaimStatusTimeline';
+import { useAuth } from '../hooks/useAuth';
 import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
@@ -23,6 +24,7 @@ import {
 
 export const ClaimsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const [claims, setClaims] = useState<Claim[]>([]);
   const [policies, setPolicies] = useState<Policy[]>([]);
@@ -48,8 +50,8 @@ export const ClaimsPage: React.FC = () => {
     setError(null);
     try {
       const [claimsData, policiesData] = await Promise.all([
-        claimService.getClaims(),
-        policyService.getPolicies(),
+        isAdmin ? claimService.getClaims() : claimService.getMyClaims(),
+        isAdmin ? policyService.getPolicies() : policyService.getMyPolicies(),
       ]);
       setClaims(claimsData);
       setPolicies(policiesData);

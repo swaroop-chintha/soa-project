@@ -19,6 +19,7 @@
         <module>policy-service</module>
         <module>approval-service</module>
         <module>claim-service</module>
+        <module>otp-service</module>
     </modules>
 
     <properties>

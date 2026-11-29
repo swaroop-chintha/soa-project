@@ -83,20 +83,26 @@ public class SecurityConfig {
 
                         // Public Endpoints
                         .pathMatchers("/auth/**", "/api/v1/auth/**", "/login/oauth2/code/**").permitAll()
+                        .pathMatchers("/otp/**", "/api/v1/otp/**").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/info").permitAll()
 
                         .pathMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/webjars/**").permitAll()
                         .pathMatchers("/ws-claims/**", "/api/v1/ws-claims/**").permitAll()
+
+                        // DBA Only Operations (Exclusive to ROLE_DBA_ADMIN)
+                        .pathMatchers("/dba/**", "/api/v1/dba/**").hasAuthority("ROLE_DBA_ADMIN")
 
                         // Policy validation accessible to USER and ADMIN
                         .pathMatchers(HttpMethod.POST, "/policies/*/validate", "/api/v1/policies/*/validate").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
                         .pathMatchers(HttpMethod.GET, "/policies/*/validate", "/api/v1/policies/*/validate").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
 
                         // ADMIN Only Operations
+                        .pathMatchers("/claims/analytics/**", "/api/v1/claims/analytics/**").hasAuthority("ROLE_ADMIN")
                         .pathMatchers(HttpMethod.POST, "/policies", "/policies/**", "/api/v1/policies", "/api/v1/policies/**").hasAuthority("ROLE_ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/policies", "/policies/**", "/api/v1/policies", "/api/v1/policies/**").hasAuthority("ROLE_ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/policies", "/policies/**", "/api/v1/policies", "/api/v1/policies/**").hasAuthority("ROLE_ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/claims/*/status", "/api/v1/claims/*/status").hasAuthority("ROLE_ADMIN")
+                        .pathMatchers(HttpMethod.PUT, "/claims/*/decision", "/api/v1/claims/*/decision").hasAuthority("ROLE_ADMIN")
 
                         // USER & ADMIN Allowed Operations
                         .pathMatchers(HttpMethod.GET, "/policies", "/policies/**", "/api/v1/policies", "/api/v1/policies/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")

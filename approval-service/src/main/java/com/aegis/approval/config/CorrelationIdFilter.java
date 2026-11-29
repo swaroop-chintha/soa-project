@@ -21,6 +21,9 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     public static final String CORRELATION_ID_HEADER = "X-Correlation-ID";
     public static final String MDC_KEY = "correlationId";
 
+    @org.springframework.beans.factory.annotation.Value("${server.port:8083}")
+    private String serverPort;
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
@@ -34,6 +37,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
         MDC.put(MDC_KEY, correlationId);
         response.setHeader(CORRELATION_ID_HEADER, correlationId);
+        response.setHeader("X-Instance-Port", serverPort);
+        response.setHeader("X-Instance-Id", "approval-service:" + serverPort);
 
         try {
             filterChain.doFilter(request, response);

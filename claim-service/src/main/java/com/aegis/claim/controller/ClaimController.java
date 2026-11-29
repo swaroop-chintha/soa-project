@@ -1,5 +1,7 @@
 package com.aegis.claim.controller;
 
+import com.aegis.claim.dto.ClaimDecisionRequestDTO;
+import com.aegis.claim.dto.ClaimDecisionResponseDTO;
 import com.aegis.claim.dto.ClaimRequestDTO;
 import com.aegis.claim.dto.ClaimResponseDTO;
 import com.aegis.claim.dto.ClaimStatusHistoryResponseDTO;
@@ -53,14 +55,36 @@ public class ClaimController {
         return ResponseEntity.ok(claims);
     }
 
+    @GetMapping("/my")
+    @Operation(summary = "Get claims for the authenticated customer", description = "Retrieves only claims belonging to the current user")
+    @ApiResponse(responseCode = "200", description = "Customer claims retrieved successfully")
+    public ResponseEntity<List<ClaimResponseDTO>> getMyClaims(
+            @RequestHeader(value = "X-User-Name", required = false) String userName) {
+        if (userName == null || userName.isBlank()) {
+            return ResponseEntity.ok(List.of());
+        }
+        List<ClaimResponseDTO> claims = claimService.getClaimsByCustomerName(userName);
+        return ResponseEntity.ok(claims);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get claim by ID", description = "Retrieves claim details by unique claim identifier")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Claim found"),
+            @ApiResponse(responseCode = "403", description = "Access denied: unauthorized customer"),
             @ApiResponse(responseCode = "404", description = "Claim not found")
     })
-    public ResponseEntity<ClaimResponseDTO> getClaimById(@PathVariable Long id) {
+    public ResponseEntity<ClaimResponseDTO> getClaimById(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Name", required = false) String userName,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
         ClaimResponseDTO claim = claimService.getClaimById(id);
+        if (userRoles != null && !userRoles.contains("ROLE_ADMIN") && userName != null && !userName.isBlank()) {
+            if (!claim.getCustomerName().equalsIgnoreCase(userName.trim())) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Access Denied: You do not have permission to view this claim");
+            }
+        }
         return ResponseEntity.ok(claim);
     }
 
@@ -88,6 +112,46 @@ public class ClaimController {
     })
     public ResponseEntity<List<ClaimStatusHistoryResponseDTO>> getClaimHistory(@PathVariable Long id) {
         List<ClaimStatusHistoryResponseDTO> history = claimService.getClaimHistory(id);
+        return ResponseEntity.ok(history);
+    }
+
+    @PutMapping("/{id}/decision")
+    @Operation(summary = "Submit or update claim decision explanation", description = "Underwriter submits decision with customer explanation and internal remarks")
+    public ResponseEntity<ClaimDecisionResponseDTO> recordClaimDecision(
+            @PathVariable Long id,
+            @Valid @RequestBody ClaimDecisionRequestDTO decisionRequest,
+            @Parameter(hidden = true)
+            @RequestHeader(value = "X-User-Name", required = false) String userName,
+            @Parameter(hidden = true)
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
+        if (userRoles != null && !userRoles.contains("ROLE_ADMIN")) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Access Denied: Only administrators can record claim decisions");
+        }
+        ClaimDecisionResponseDTO response = claimService.recordDecision(id, decisionRequest, userName);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/decision")
+    @Operation(summary = "Get latest claim decision explanation", description = "Retrieves decision explanation with customer-facing text, masking internal remarks for customers")
+    public ResponseEntity<ClaimDecisionResponseDTO> getClaimDecision(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Name", required = false) String userName,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
+        ClaimDecisionResponseDTO response = claimService.getLatestDecision(id, userName, userRoles);
+        if (response == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/decision-history")
+    @Operation(summary = "Get claim decision audit history", description = "Retrieves complete chronological decision history for a claim")
+    public ResponseEntity<List<ClaimDecisionResponseDTO>> getClaimDecisionHistory(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Name", required = false) String userName,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRoles) {
+        List<ClaimDecisionResponseDTO> history = claimService.getDecisionHistory(id, userName, userRoles);
         return ResponseEntity.ok(history);
     }
 }

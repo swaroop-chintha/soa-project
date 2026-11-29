@@ -11,5 +11,7 @@ public interface ApprovalRepository extends JpaRepository<Approval, Long> {
 
     Optional<Approval> findByClaimId(Long claimId);
 
+    Optional<Approval> findFirstByClaimIdOrderByIdDesc(Long claimId);
+
     boolean existsByClaimId(Long claimId);
 }

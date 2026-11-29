@@ -1,0 +1,149 @@
+### ==============================================================================
+### Aegis Claims System - 01: Authentication & JWT Lifecycle
+### Evaluator Demonstration: Registration, Login, Token Issuance, Password Verification
+### Target: API Gateway (http://localhost:8080) -> Auth Service (Port 8084)
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### ------------------------------------------------------------------------------
+### 1. Customer Registration (Expected: 201 Created)
+### Body: fullName, username, email, password
+### ------------------------------------------------------------------------------
+# @name customerRegister
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Diana Prince",
+  "username": "diana_{{$timestamp}}",
+  "email": "diana_{{$timestamp}}@themyscira.gov",
+  "password": "AmazonianPassword2026!"
+}
+
+### Captured Registered User Token
+@registeredToken = {{customerRegister.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Standard Customer Login (Expected: 200 OK -> ROLE_USER)
+### ------------------------------------------------------------------------------
+# @name customerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+### Captured Customer Token
+@customerToken = {{customerLogin.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Administrator Login (Expected: 200 OK -> ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Captured Admin Token
+@adminToken = {{adminLogin.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Database Administrator Login (DBA)
+### Expected: 200 OK with status="MFA_REQUIRED"
+### Note: DBA login mandates two-factor authentication; no privileged JWT is issued until OTP verified.
+### ------------------------------------------------------------------------------
+# @name dbaLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "dba_pavan",
+  "password": "DbaSecure2026!#"
+}
+
+### Captured Challenge ID for MFA Verification
+@challengeId = {{dbaLogin.response.body.challengeId}}
+
+
+### ------------------------------------------------------------------------------
+### 5. DBA MFA Resend Challenge
+### Expected: 200 OK (Generates new challengeId under cooldown constraints)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/mfa/resend
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}"
+}
+
+
+### ------------------------------------------------------------------------------
+### 6. DBA MFA Verification (Validates 6-Digit OTP)
+### Expected: 200 OK with privileged JWT (or 401 if OTP code is incorrect)
+### ------------------------------------------------------------------------------
+# @name dbaVerify
+POST {{baseUrl}}/auth/mfa/verify
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "otpCode": "123456"
+}
+
+### Captured DBA JWT Token (Available upon valid OTP)
+@dbaToken = {{dbaVerify.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 7. Google OAuth 2.0 Authorization URL Retrieval
+### Expected: 200 OK -> returns authorizationUrl and state UUID
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/auth/oauth2/google/url
+
+
+### ------------------------------------------------------------------------------
+### 8. Negative: Invalid Password (Expected: 401 Unauthorized)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "WrongPassword!#"
+}
+
+
+### ------------------------------------------------------------------------------
+### 9. Negative: Missing Username (Expected: 400 Bad Request)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": "user123"
+}
+
+
+### ------------------------------------------------------------------------------
+### 10. Negative: Duplicate Registration Username (Expected: 400 Bad Request)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Bruce Wayne",
+  "username": "user",
+  "email": "wayne_duplicate@enterprise.com",
+  "password": "SecurePassword2026!"
+}

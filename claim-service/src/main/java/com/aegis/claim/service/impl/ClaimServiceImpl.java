@@ -32,6 +32,7 @@ public class ClaimServiceImpl implements ClaimService {
 
     private final ClaimRepository claimRepository;
     private final ClaimStatusHistoryRepository claimStatusHistoryRepository;
+    private final com.aegis.claim.repository.ClaimDecisionRepository claimDecisionRepository;
     private final PolicyServiceClient policyServiceClient;
     private final ApprovalServiceClient approvalServiceClient;
     private final ClaimStatusTransitionService transitionService;
@@ -39,12 +40,14 @@ public class ClaimServiceImpl implements ClaimService {
 
     public ClaimServiceImpl(ClaimRepository claimRepository,
                             ClaimStatusHistoryRepository claimStatusHistoryRepository,
+                            com.aegis.claim.repository.ClaimDecisionRepository claimDecisionRepository,
                             PolicyServiceClient policyServiceClient,
                             ApprovalServiceClient approvalServiceClient,
                             ClaimStatusTransitionService transitionService,
                             ClaimEventPublisher claimEventPublisher) {
         this.claimRepository = claimRepository;
         this.claimStatusHistoryRepository = claimStatusHistoryRepository;
+        this.claimDecisionRepository = claimDecisionRepository;
         this.policyServiceClient = policyServiceClient;
         this.approvalServiceClient = approvalServiceClient;
         this.transitionService = transitionService;
@@ -200,6 +203,17 @@ public class ClaimServiceImpl implements ClaimService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<ClaimResponseDTO> getClaimsByCustomerName(String customerName) {
+        if (customerName == null || customerName.trim().isEmpty()) {
+            return List.of();
+        }
+        return claimRepository.findByCustomerNameIgnoreCase(customerName.trim()).stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     @Transactional
     public ClaimResponseDTO updateClaimStatus(Long id, ClaimStatusUpdateDTO statusUpdateDTO, String changedBy) {
         Claim claim = claimRepository.findById(id)
@@ -221,6 +235,166 @@ public class ClaimServiceImpl implements ClaimService {
         return claimStatusHistoryRepository.findByClaimIdOrderByChangedAtAscIdAsc(claimId).stream()
                 .map(this::mapHistoryToDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public ClaimDecisionResponseDTO recordDecision(Long claimId, ClaimDecisionRequestDTO request, String adminUser) {
+        Claim claim = claimRepository.findById(claimId)
+                .orElseThrow(() -> new ResourceNotFoundException("Claim not found with id: " + claimId));
+
+        String admin = (adminUser != null && !adminUser.trim().isEmpty()) ? adminUser.trim() : "admin";
+        String statusStr = request.getDecisionStatus().toUpperCase();
+        ClaimStatus targetStatus;
+        if ("APPROVED".equals(statusStr) || "PARTIALLY_APPROVED".equals(statusStr)) {
+            targetStatus = ClaimStatus.APPROVED;
+        } else if ("REJECTED".equals(statusStr)) {
+            targetStatus = ClaimStatus.REJECTED;
+        } else {
+            targetStatus = ClaimStatus.valueOf(statusStr);
+        }
+
+        java.math.BigDecimal requested = claim.getClaimAmount();
+        java.math.BigDecimal approved = request.getApprovedAmount() != null ? request.getApprovedAmount() : java.math.BigDecimal.ZERO;
+        java.math.BigDecimal rejected = requested.subtract(approved).max(java.math.BigDecimal.ZERO);
+
+        com.aegis.claim.entity.ClaimDecision decision = com.aegis.claim.entity.ClaimDecision.builder()
+                .claimId(claim.getId())
+                .decisionStatus(request.getDecisionStatus().toUpperCase())
+                .requestedAmount(requested)
+                .approvedAmount(approved)
+                .rejectedAmount(rejected)
+                .reasonCode(request.getReasonCode())
+                .customerExplanation(request.getCustomerExplanation())
+                .internalAdminRemarks(request.getInternalAdminRemarks())
+                .policyReference(request.getPolicyReference() != null ? request.getPolicyReference() : "Policy #" + claim.getPolicyId())
+                .decisionMadeBy(admin)
+                .decisionTimestamp(LocalDateTime.now())
+                .build();
+
+        com.aegis.claim.entity.ClaimDecision saved = claimDecisionRepository.save(decision);
+
+        // Update claim status & audit history
+        String transitionReason = request.getCustomerExplanation().length() > 200
+                ? request.getCustomerExplanation().substring(0, 197) + "..."
+                : request.getCustomerExplanation();
+        transitionService.transitionClaimStatus(claim, targetStatus, transitionReason, admin);
+
+        return mapDecisionToDTO(saved, claim.getClaimNumber(), true);
+    }
+
+    @Override
+    @Transactional
+    public ClaimDecisionResponseDTO getLatestDecision(Long claimId, String userName, String userRoles) {
+        Claim claim = claimRepository.findById(claimId)
+                .orElseThrow(() -> new ResourceNotFoundException("Claim not found with id: " + claimId));
+
+        boolean isAdmin = userRoles != null && userRoles.contains("ROLE_ADMIN");
+        if (!isAdmin && userName != null && !userName.isBlank()) {
+            if (!claim.getCustomerName().equalsIgnoreCase(userName.trim())) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "Access Denied: You do not have permission to view this claim decision");
+            }
+        }
+
+        Optional<com.aegis.claim.entity.ClaimDecision> decisionOpt = claimDecisionRepository.findTopByClaimIdOrderByDecisionTimestampDescIdDesc(claimId);
+        if (decisionOpt.isPresent()) {
+            return mapDecisionToDTO(decisionOpt.get(), claim.getClaimNumber(), isAdmin);
+        }
+
+        // Synthesize decision for existing terminal claim if none stored yet
+        com.aegis.claim.entity.ClaimDecision synth = synthesizeDecision(claim);
+        if (synth != null) {
+            synth = claimDecisionRepository.save(synth);
+            return mapDecisionToDTO(synth, claim.getClaimNumber(), isAdmin);
+        }
+
+        return null;
+    }
+
+    @Override
+    @Transactional
+    public List<ClaimDecisionResponseDTO> getDecisionHistory(Long claimId, String userName, String userRoles) {
+        Claim claim = claimRepository.findById(claimId)
+                .orElseThrow(() -> new ResourceNotFoundException("Claim not found with id: " + claimId));
+
+        boolean isAdmin = userRoles != null && userRoles.contains("ROLE_ADMIN");
+        if (!isAdmin && userName != null && !userName.isBlank()) {
+            if (!claim.getCustomerName().equalsIgnoreCase(userName.trim())) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN, "Access Denied: You do not have permission to view this claim decision history");
+            }
+        }
+
+        List<com.aegis.claim.entity.ClaimDecision> history = claimDecisionRepository.findByClaimIdOrderByDecisionTimestampDescIdDesc(claimId);
+        if (history.isEmpty()) {
+            com.aegis.claim.entity.ClaimDecision synth = synthesizeDecision(claim);
+            if (synth != null) {
+                synth = claimDecisionRepository.save(synth);
+                return List.of(mapDecisionToDTO(synth, claim.getClaimNumber(), isAdmin));
+            }
+            return List.of();
+        }
+
+        return history.stream()
+                .map(d -> mapDecisionToDTO(d, claim.getClaimNumber(), isAdmin))
+                .collect(Collectors.toList());
+    }
+
+    private com.aegis.claim.entity.ClaimDecision synthesizeDecision(Claim claim) {
+        if (claim.getStatus() == ClaimStatus.APPROVED) {
+            return com.aegis.claim.entity.ClaimDecision.builder()
+                    .claimId(claim.getId())
+                    .decisionStatus("APPROVED")
+                    .requestedAmount(claim.getClaimAmount())
+                    .approvedAmount(claim.getClaimAmount())
+                    .rejectedAmount(java.math.BigDecimal.ZERO)
+                    .reasonCode("WITHIN_POLICY_COVERAGE")
+                    .customerExplanation("Your claim has been fully approved. The submitted incident and claimed amount (₹" +
+                            claim.getClaimAmount() + ") satisfy policy coverage terms and have been validated against active underwriting limits.")
+                    .internalAdminRemarks("System automated baseline approval decision synthesized for record.")
+                    .policyReference("Policy #" + claim.getPolicyId() + " (Coverage Term 3.1)")
+                    .decisionMadeBy("AUTOMATED_APPROVAL_ENGINE")
+                    .decisionTimestamp(claim.getUpdatedAt() != null ? claim.getUpdatedAt() : LocalDateTime.now())
+                    .build();
+        } else if (claim.getStatus() == ClaimStatus.REJECTED) {
+            String reason = claim.getRejectionReason() != null ? claim.getRejectionReason() : "Claim amount exceeds policy coverage";
+            String code = reason.toLowerCase().contains("exceeds") ? "EXCEEDS_POLICY_COVERAGE" : "POLICY_EXCLUSION";
+            return com.aegis.claim.entity.ClaimDecision.builder()
+                    .claimId(claim.getId())
+                    .decisionStatus("REJECTED")
+                    .requestedAmount(claim.getClaimAmount())
+                    .approvedAmount(java.math.BigDecimal.ZERO)
+                    .rejectedAmount(claim.getClaimAmount())
+                    .reasonCode(code)
+                    .customerExplanation("Your claim could not be approved. Specific Reason: " + reason +
+                            ". Please review the terms of your policy or contact support if you have additional supporting documentation.")
+                    .internalAdminRemarks("System automated rejection decision synthesized for record: " + reason)
+                    .policyReference("Policy #" + claim.getPolicyId() + " (Section 4 - Exclusions & Limitations)")
+                    .decisionMadeBy("AUTOMATED_APPROVAL_ENGINE")
+                    .decisionTimestamp(claim.getUpdatedAt() != null ? claim.getUpdatedAt() : LocalDateTime.now())
+                    .build();
+        }
+        return null;
+    }
+
+    private ClaimDecisionResponseDTO mapDecisionToDTO(com.aegis.claim.entity.ClaimDecision d, String claimNumber, boolean isAdmin) {
+        return ClaimDecisionResponseDTO.builder()
+                .id(d.getId())
+                .claimId(d.getClaimId())
+                .claimNumber(claimNumber)
+                .decisionStatus(d.getDecisionStatus())
+                .requestedAmount(d.getRequestedAmount())
+                .approvedAmount(d.getApprovedAmount())
+                .rejectedAmount(d.getRejectedAmount())
+                .reasonCode(d.getReasonCode())
+                .customerExplanation(d.getCustomerExplanation())
+                .internalAdminRemarks(isAdmin ? d.getInternalAdminRemarks() : null)
+                .policyReference(d.getPolicyReference())
+                .decisionMadeBy(isAdmin ? d.getDecisionMadeBy() : null)
+                .decisionTimestamp(d.getDecisionTimestamp())
+                .createdAt(d.getCreatedAt())
+                .build();
     }
 
     private synchronized String generateClaimNumber() {

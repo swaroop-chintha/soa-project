@@ -15,6 +15,8 @@ public class PolicyResponseDTO {
     private LocalDate startDate;
     private LocalDate endDate;
     private PolicyStatus status;
+    private PolicyImageDTO coverImage;
+    private String friendlyTitle;
 
     public PolicyResponseDTO() {
     }
@@ -31,6 +33,21 @@ public class PolicyResponseDTO {
         this.status = status;
     }
 
+    public PolicyResponseDTO(Long id, String policyNumber, String customerName, String policyType,
+                             BigDecimal coverageAmount, LocalDate startDate, LocalDate endDate, PolicyStatus status,
+                             PolicyImageDTO coverImage, String friendlyTitle) {
+        this.id = id;
+        this.policyNumber = policyNumber;
+        this.customerName = customerName;
+        this.policyType = policyType;
+        this.coverageAmount = coverageAmount;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.status = status;
+        this.coverImage = coverImage;
+        this.friendlyTitle = friendlyTitle;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -44,6 +61,8 @@ public class PolicyResponseDTO {
         private LocalDate startDate;
         private LocalDate endDate;
         private PolicyStatus status;
+        private PolicyImageDTO coverImage;
+        private String friendlyTitle;
 
         public Builder id(Long id) {
             this.id = id;
@@ -85,8 +104,18 @@ public class PolicyResponseDTO {
             return this;
         }
 
+        public Builder coverImage(PolicyImageDTO coverImage) {
+            this.coverImage = coverImage;
+            return this;
+        }
+
+        public Builder friendlyTitle(String friendlyTitle) {
+            this.friendlyTitle = friendlyTitle;
+            return this;
+        }
+
         public PolicyResponseDTO build() {
-            return new PolicyResponseDTO(id, policyNumber, customerName, policyType, coverageAmount, startDate, endDate, status);
+            return new PolicyResponseDTO(id, policyNumber, customerName, policyType, coverageAmount, startDate, endDate, status, coverImage, friendlyTitle);
         }
     }
 
@@ -152,6 +181,22 @@ public class PolicyResponseDTO {
 
     public void setStatus(PolicyStatus status) {
         this.status = status;
+    }
+
+    public PolicyImageDTO getCoverImage() {
+        return coverImage;
+    }
+
+    public void setCoverImage(PolicyImageDTO coverImage) {
+        this.coverImage = coverImage;
+    }
+
+    public String getFriendlyTitle() {
+        return friendlyTitle;
+    }
+
+    public void setFriendlyTitle(String friendlyTitle) {
+        this.friendlyTitle = friendlyTitle;
     }
 
     public String getHolderName() {

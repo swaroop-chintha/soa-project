@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+data/chroma/
+data/*.db
+data/*.sqlite
+logs/
+.DS_Store

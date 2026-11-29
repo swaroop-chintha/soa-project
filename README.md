@@ -26,7 +26,7 @@ The system implements the **Database-per-Service** and **API Gateway** microserv
 graph TD
     Client["Client (Web / Mobile / Adjuster)"]
     Gateway["API Gateway (Port 8080)<br/>JWT Validation • RBAC • CORS<br/>Rate Limiting • Correlation ID"]
-    Eureka["Eureka Server (Port 8761)<br/>Service Registry & Health Discovery"]
+    Eureka["Eureka Server (Port 9000)<br/>Service Registry & Health Discovery"]
     
     Auth["Auth Service (Port 8084)<br/>BCrypt • JWT Issuance"]
     Policy["Policy Service (Port 8081)<br/>Policy Coverage & Validation"]
@@ -61,14 +61,14 @@ graph TD
 
 ## Services
 
-| Service | Port | Responsibility | Database |
+| Service | Port(s) | Responsibility | Database |
 | :--- | :--- | :--- | :--- |
-| **`eureka-server`** | `8761` | Dynamic service discovery, instance heartbeat tracking, registry replication. | In-Memory Registry |
+| **`eureka-server`** | `9000` | Dynamic service discovery, instance heartbeat tracking, registry replication. | In-Memory Registry |
 | **`api-gateway`** | `8080` | Unified API entrypoint, JWT verification, RBAC enforcement, rate limiting, CORS. | Stateless |
 | **`auth-service`** | `8084` | User credentials verification, BCrypt password hashing, signed JWT token issuance. | In-Memory (Dev) / Ext (Prod) |
-| **`policy-service`** | `8081` | Insurance policy catalog management, coverage date and amount validation. | `policydb` (Isolated) |
-| **`claim-service`** | `8082` | Claim intake, state machine transitions, idempotency guard, audit history, WebSocket broker. | `claimdb` (Isolated) |
-| **`approval-service`** | `8083` | Automated underwriting logic and payout decision engine based on policy limits. | `approvaldb` (Isolated) |
+| **`policy-service`** | `8081`, `8088` (2 instances) | Insurance policy catalog management, coverage date and amount validation. | `policydb` (Shared isolated schema) |
+| **`claim-service`** | `8082`, `8085`, `8086` (3 instances) | Claim intake, state machine transitions, idempotency guard, audit history, WebSocket broker. | `claimdb` (Shared isolated schema) |
+| **`approval-service`** | `8083`, `8087` (2 instances) | Automated underwriting logic and payout decision engine based on policy limits. | `approvaldb` (Shared isolated schema) |
 
 ---
 
@@ -192,7 +192,7 @@ Interactive Swagger UI consoles are available at:
 - **Policy Service**: `http://localhost:8081/swagger-ui.html`
 - **Claim Service**: `http://localhost:8082/swagger-ui.html`
 - **Approval Service**: `http://localhost:8083/swagger-ui.html`
-- **Eureka Dashboard**: `http://localhost:8761`
+- **Eureka Dashboard**: `http://localhost:9000`
 
 ---
 

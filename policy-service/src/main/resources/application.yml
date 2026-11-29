@@ -39,3 +39,12 @@ logging:
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.aegis.policy: ${LOG_LEVEL_APP:INFO}
+
+openverse:
+  api:
+    base-url: ${OPENVERSE_API_URL:https://api.openverse.org/v1}
+    client-id: ${OPENVERSE_CLIENT_ID:LPxjWGp7Y3XMewn4q941kWrBqM953KRn9CpNky9T}
+    client-secret: ${OPENVERSE_CLIENT_SECRET:8DwWVw3Lkf562DSlRE7SVB7y1HfKjiXH1AITLAyiPeNOg2bLHc7JkReRCMKB2NOR1U9gT16Nc8kjwEURotX7B91a3FdMA4PqxetZK0J4M3C5SBczbDvsTBmdzxGrTBuX}
+    access-token: ${OPENVERSE_ACCESS_TOKEN:ndo8L3H9YMc5KgeLJazo7hB5VVQgGo}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000

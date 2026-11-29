@@ -1,5 +1,7 @@
 package com.aegis.claim.service;
 
+import com.aegis.claim.dto.ClaimDecisionRequestDTO;
+import com.aegis.claim.dto.ClaimDecisionResponseDTO;
 import com.aegis.claim.dto.ClaimRequestDTO;
 import com.aegis.claim.dto.ClaimResponseDTO;
 import com.aegis.claim.dto.ClaimStatusHistoryResponseDTO;
@@ -19,6 +21,8 @@ public interface ClaimService {
 
     List<ClaimResponseDTO> getAllClaims();
 
+    List<ClaimResponseDTO> getClaimsByCustomerName(String customerName);
+
     ClaimResponseDTO updateClaimStatus(Long id, ClaimStatusUpdateDTO statusUpdateDTO, String changedBy);
 
     default ClaimResponseDTO updateClaimStatus(Long id, ClaimStatusUpdateDTO statusUpdateDTO) {
@@ -26,4 +30,10 @@ public interface ClaimService {
     }
 
     List<ClaimStatusHistoryResponseDTO> getClaimHistory(Long claimId);
+
+    ClaimDecisionResponseDTO recordDecision(Long claimId, ClaimDecisionRequestDTO request, String adminUser);
+
+    ClaimDecisionResponseDTO getLatestDecision(Long claimId, String userName, String userRoles);
+
+    List<ClaimDecisionResponseDTO> getDecisionHistory(Long claimId, String userName, String userRoles);
 }

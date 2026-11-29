@@ -61,3 +61,29 @@ export interface ApprovalResponse {
   reason: string;
   decisionDate: string;
 }
+
+export interface ClaimDecision {
+  id: number;
+  claimId: number;
+  claimNumber: string;
+  decisionStatus: 'APPROVED' | 'PARTIALLY_APPROVED' | 'REJECTED' | 'UNDER_REVIEW';
+  requestedAmount: number;
+  approvedAmount: number;
+  rejectedAmount: number;
+  reasonCode: string;
+  customerExplanation: string;
+  internalAdminRemarks?: string | null;
+  policyReference?: string | null;
+  decisionMadeBy?: string | null;
+  decisionTimestamp: string;
+  createdAt?: string;
+}
+
+export interface ClaimDecisionRequest {
+  decisionStatus: string;
+  approvedAmount: number;
+  reasonCode: string;
+  customerExplanation: string;
+  internalAdminRemarks?: string;
+  policyReference?: string;
+}

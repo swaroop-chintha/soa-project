@@ -1,0 +1,84 @@
+### ==============================================================================
+### Aegis Claims System - 04: Automated Underwriting & Approval Workflow
+### Target: API Gateway (http://localhost:8080) -> Approval Service (Ports 8083, 8087)
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Authenticate Admin
+# @name adminAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+@adminToken = {{adminAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 1. Evaluate Claim Against Underwriting Policy (POST /approvals/evaluate)
+### Expected: 200 OK (Calculates coverage limit vs claim amount and decides APPROVED or REJECTED)
+### ------------------------------------------------------------------------------
+# @name evaluateClaim
+POST {{baseUrl}}/approvals/evaluate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "claimId": 1,
+  "policyId": 1,
+  "claimAmount": 12000.00,
+  "coverageAmount": 500000.00
+}
+
+### Captured Approval ID
+@approvalId = {{evaluateClaim.response.body.id}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Retrieve All Approval Records (GET /approvals)
+### Expected: 200 OK (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/approvals
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Retrieve Approval Record by ID (GET /approvals/{id})
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/approvals/{{approvalId}}
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Retrieve Approval Record by Claim ID (GET /approvals/claim/{claimId})
+### Expected: 200 OK (Returns approval decision for claim 1)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/approvals/claim/1
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 5. Evaluate Claim Exceeding Policy Coverage (Expected: REJECTED decision)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/approvals/evaluate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "claimId": 99,
+  "policyId": 1,
+  "claimAmount": 99999999.00,
+  "coverageAmount": 500000.00
+}
+
+
+### ------------------------------------------------------------------------------
+### 6. Negative: Retrieve Non-Existent Approval ID (Expected: 404 Not Found)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/approvals/999999
+Authorization: Bearer {{adminToken}}

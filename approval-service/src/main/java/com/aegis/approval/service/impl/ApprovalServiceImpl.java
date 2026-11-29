@@ -91,7 +91,7 @@ public class ApprovalServiceImpl implements ApprovalService {
     @Override
     @Transactional(readOnly = true)
     public ApprovalResponseDTO getApprovalByClaimId(Long claimId) {
-        Approval approval = approvalRepository.findByClaimId(claimId)
+        Approval approval = approvalRepository.findFirstByClaimIdOrderByIdDesc(claimId)
                 .orElseThrow(() -> new ResourceNotFoundException("Approval not found for claim id: " + claimId));
         return mapToDTO(approval);
     }

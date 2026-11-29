@@ -1,0 +1,269 @@
+### ==============================================================================
+### AEGIS AI ORCHESTRATOR - REST CLIENT TESTS & AUTHENTICATION SUITE
+### Base AI URL:      http://localhost:8090
+### Base Gateway URL: http://localhost:8080
+### ==============================================================================
+
+@gatewayUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
+
+### ==============================================================================
+### 0. AUTHENTICATION & TOKEN ACQUISITION
+### ==============================================================================
+
+### ------------------------------------------------------------------------------
+### A. Customer Registration
+### Registers a new user with ROLE_USER
+### ------------------------------------------------------------------------------
+# @name customerRegister
+POST {{gatewayUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Aegis Customer",
+  "username": "customer_{{$timestamp}}",
+  "email": "customer_{{$timestamp}}@aegisclaims.com",
+  "password": "Password@123"
+}
+
+### ------------------------------------------------------------------------------
+### B. Customer Login
+### Acquires customer JWT token for ROLE_USER
+### ------------------------------------------------------------------------------
+# @name customerAuth
+POST {{gatewayUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+### Captured Customer Token (Auto-extracted or paste manually below)
+@customerToken = {{customerAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### C. Administrator Login
+### Acquires administrator JWT token for ROLE_ADMIN
+### ------------------------------------------------------------------------------
+# @name adminAuth
+POST {{gatewayUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Captured Admin Token (Auto-extracted or paste manually below)
+@adminToken = {{adminAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### D. DBA Admin Login (Step 1 - Initiates MFA Challenge)
+### Returns 200 OK with status "MFA_REQUIRED" and challengeId
+### ------------------------------------------------------------------------------
+# @name dbaLogin
+POST {{gatewayUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "dba_pavan",
+  "password": "DbaSecure2026!#"
+}
+
+@challengeId = {{dbaLogin.response.body.challengeId}}
+
+
+### ------------------------------------------------------------------------------
+### E. DBA MFA Verification (Step 2 - Complete MFA to get privileged DBA JWT)
+### Replace '123456' with the 6-digit OTP code sent to maheshpavan811@gmail.com
+### ------------------------------------------------------------------------------
+# @name dbaMfaVerify
+POST {{gatewayUrl}}/auth/mfa/verify
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "otpCode": "123456"
+}
+
+### Captured DBA Token (Auto-extracted or paste manually below)
+@dbaToken = {{dbaMfaVerify.response.body.token}}
+
+
+### ==============================================================================
+### 1. HEALTH CHECK
+### Verify AI Orchestrator service status, LLM model, and microservice gateway
+### ==============================================================================
+# @name healthCheck
+GET {{baseUrl}}/health
+
+
+### ==============================================================================
+### 2. READINESS CHECK
+### Verify AI Orchestrator startup and readiness probe
+### ==============================================================================
+# @name readinessCheck
+GET {{baseUrl}}/ready
+
+
+### ==============================================================================
+### 3. CUSTOMER CHATBOT
+### Live microservice tool call: queries active policies & claims from Claim Service
+### ==============================================================================
+# @name customerChat
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "message": "What is the status of my active policies and claims?"
+}
+
+### Captured Conversation ID from customer chat
+@conversationId = {{customerChat.response.body.conversation_id}}
+
+
+### ==============================================================================
+### 4. CUSTOMER - POLICY INFORMATION
+### RAG Knowledge Base Retrieval: Explains coverage, benefits, and exclusions
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "message": "Explain my insurance policy coverage, benefits and exclusions."
+}
+
+
+### ==============================================================================
+### 5. CUSTOMER - CLAIM EXPLANATION
+### RAG Knowledge Base Retrieval: Transparent claim lifecycle and approval workflow
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "message": "Explain the claim approval process and what happens after approval."
+}
+
+
+### ==============================================================================
+### 6. ADMIN CHATBOT - CLAIM ANALYTICS
+### Operational tool call: Queries live platform claim status distribution & chart
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "message": "Show me the claim status distribution and explain the current claim workload."
+}
+
+
+### ==============================================================================
+### 7. ADMIN - PENDING CLAIMS
+### Operational queue analysis: Retrieves unreviewed / pending claims for adjudicators
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "message": "Show me the pending claims that require administrative review."
+}
+
+
+### ==============================================================================
+### 8. DBA GOVERNANCE CHATBOT
+### Governance tool call: Analyzes administrator workload and backlog queues
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{dbaToken}}
+Content-Type: application/json
+
+{
+  "message": "Analyze the administrator workload and provide governance insights."
+}
+
+
+### ==============================================================================
+### 9. DBA - ADMIN PERFORMANCE
+### Governance comparative analysis: Reviews administrator processing velocity
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Authorization: Bearer {{dbaToken}}
+Content-Type: application/json
+
+{
+  "message": "Show administrator performance statistics and identify workload imbalances."
+}
+
+
+### ==============================================================================
+### 10. STREAMING CHAT - CUSTOMER
+### Server-Sent Events (SSE) streaming token delivery with tool audits
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat/stream
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "message": "Explain how my insurance claim moves through the approval process.",
+  "conversation_id": "{{conversationId}}"
+}
+
+
+### ==============================================================================
+### 11. CONVERSATION HISTORY
+### Lists all conversation threads belonging to the authenticated user
+### ==============================================================================
+GET {{baseUrl}}/api/v1/chat/conversations
+Authorization: Bearer {{customerToken}}
+
+
+### ==============================================================================
+### 12. RETRIEVE SPECIFIC CONVERSATION
+### Fetches complete chronological message turns for a conversation thread
+### ==============================================================================
+GET {{baseUrl}}/api/v1/chat/conversations/{{conversationId}}
+Authorization: Bearer {{customerToken}}
+
+
+### ==============================================================================
+### 13. DELETE CONVERSATION
+### Deletes a conversation thread and its associated message turns
+### ==============================================================================
+DELETE {{baseUrl}}/api/v1/chat/conversations/{{conversationId}}
+Authorization: Bearer {{customerToken}}
+
+
+### ==============================================================================
+### 14. RAG REINDEX - DBA
+### Re-indexes documentation knowledge base into ChromaDB (Admin / DBA only)
+### ==============================================================================
+POST {{baseUrl}}/api/v1/rag/reindex
+Authorization: Bearer {{dbaToken}}
+
+
+### ==============================================================================
+### 15. SECURITY TEST - UNAUTHENTICATED CHAT (Expected: 401 Unauthorized)
+### ==============================================================================
+POST {{baseUrl}}/api/v1/chat
+Content-Type: application/json
+
+{
+  "message": "Show me my claims."
+}
+
+
+### ==============================================================================
+### 16. SECURITY TEST - CUSTOMER REINDEX (Expected: 403 Forbidden)
+### ==============================================================================
+POST {{baseUrl}}/api/v1/rag/reindex
+Authorization: Bearer {{customerToken}}

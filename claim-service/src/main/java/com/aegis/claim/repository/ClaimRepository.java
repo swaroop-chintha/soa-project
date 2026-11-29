@@ -16,4 +16,6 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
     Optional<Claim> findByIdempotencyKey(String idempotencyKey);
 
     boolean existsByIdempotencyKey(String idempotencyKey);
+
+    java.util.List<Claim> findByCustomerNameIgnoreCase(String customerName);
 }

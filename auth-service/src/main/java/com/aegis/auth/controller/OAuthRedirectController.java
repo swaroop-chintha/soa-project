@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 @Tag(name = "OAuth Redirect Callback", description = "Catches Google OAuth redirects at /login/oauth2/code/google and forwards them to the frontend callback handler")
 public class OAuthRedirectController {
 
-    @Value("${app.frontend.url:http://localhost:3000}")
+    @Value("${FRONTEND_URL:${app.frontend.url:http://localhost:3000}}")
     private String frontendUrl;
 
     @GetMapping("/login/oauth2/code/google")

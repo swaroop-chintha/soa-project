@@ -1,0 +1,145 @@
+### ==============================================================================
+### Aegis Claims System - 02: Policy Management CRUD & Validation Lifecycle
+### Target: API Gateway (http://localhost:8080) -> Policy Service (Ports 8081, 8088)
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Authenticate Admin
+# @name adminAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+@adminToken = {{adminAuth.response.body.token}}
+
+### Authenticate Customer
+# @name customerAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+@customerToken = {{customerAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 1. Create Insurance Policy (POST /policies)
+### Expected: 201 Created (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+# @name createPolicy
+POST {{baseUrl}}/policies
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "policyNumber": "POL-TEST-{{$timestamp}}",
+  "customerName": "user",
+  "policyType": "HEALTH",
+  "coverageAmount": 500000.00,
+  "startDate": "2026-01-01",
+  "endDate": "2027-12-31",
+  "status": "ACTIVE"
+}
+
+### Captured Policy ID
+@createdPolicyId = {{createPolicy.response.body.id}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Retrieve All Policies (GET /policies)
+### Expected: 200 OK (Requires Bearer Token)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/policies
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Retrieve Policies Filtered by Status (GET /policies?status=ACTIVE)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/policies?status=ACTIVE
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Retrieve Policy by ID (GET /policies/{id})
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/policies/{{createdPolicyId}}
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 5. Retrieve Authenticated Customer's Policies (GET /policies/my)
+### Expected: 200 OK (Returns policies where customerName matches user)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/policies/my
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 6. Validate Policy for Claim Eligibility (POST /policies/{id}/validate)
+### Expected: 200 OK -> {"valid":true,"active":true,...}
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/policies/{{createdPolicyId}}/validate
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 7. Update Policy Details (PUT /policies/{id})
+### Expected: 200 OK (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+PUT {{baseUrl}}/policies/{{createdPolicyId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "policyNumber": "POL-UPD-{{$timestamp}}",
+  "customerName": "user",
+  "policyType": "COMPREHENSIVE_HEALTH",
+  "coverageAmount": 750000.00,
+  "startDate": "2026-01-01",
+  "endDate": "2028-12-31",
+  "status": "ACTIVE"
+}
+
+
+### ------------------------------------------------------------------------------
+### 8. Delete / Cancel Policy (DELETE /policies/{id})
+### Expected: 204 No Content (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+DELETE {{baseUrl}}/policies/{{createdPolicyId}}
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 9. Negative: Customer Attempting to Create Policy (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/policies
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "policyNumber": "POL-UNAUTH-{{$timestamp}}",
+  "customerName": "user",
+  "policyType": "AUTO",
+  "coverageAmount": 100000.00,
+  "startDate": "2026-01-01",
+  "endDate": "2026-12-31",
+  "status": "ACTIVE"
+}
+
+
+### ------------------------------------------------------------------------------
+### 10. Negative: Retrieve Non-Existent Policy (Expected: 404 Not Found)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/policies/999999
+Authorization: Bearer {{adminToken}}

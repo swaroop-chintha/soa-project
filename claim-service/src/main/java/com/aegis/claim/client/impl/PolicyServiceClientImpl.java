@@ -63,4 +63,24 @@ public class PolicyServiceClientImpl implements PolicyServiceClient {
         }
         throw new ServiceCommunicationException("Policy Service", "Policy Service is unavailable: " + t.getMessage(), t);
     }
+
+    @Override
+    @CircuitBreaker(name = "policyService", fallbackMethod = "getAllPoliciesFallback")
+    public java.util.List<com.aegis.claim.dto.PolicySummaryDTO> getAllPolicies() {
+        try {
+            com.aegis.claim.dto.PolicySummaryDTO[] policies = restClient.get()
+                    .uri(POLICY_SERVICE_NAME + "/policies")
+                    .retrieve()
+                    .body(com.aegis.claim.dto.PolicySummaryDTO[].class);
+            return policies != null ? java.util.Arrays.asList(policies) : java.util.List.of();
+        } catch (Exception e) {
+            log.warn("Failed to retrieve policies from policy-service: {}", e.getMessage());
+            return java.util.List.of();
+        }
+    }
+
+    public java.util.List<com.aegis.claim.dto.PolicySummaryDTO> getAllPoliciesFallback(Throwable t) {
+        log.warn("Circuit breaker triggered for getAllPolicies: {}", t.getMessage());
+        return java.util.List.of();
+    }
 }

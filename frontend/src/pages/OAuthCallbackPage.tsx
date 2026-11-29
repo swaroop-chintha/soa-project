@@ -44,11 +44,13 @@ export const OAuthCallbackPage: React.FC = () => {
     const processOAuth = async () => {
       try {
         const response = await authService.handleGoogleCallback(code, state);
-        setUserSession({
-          token: response.token,
-          username: response.username,
-          role: response.role,
-        });
+        if (response.token) {
+          setUserSession({
+            token: response.token,
+            username: response.username || 'user',
+            role: response.role || 'ROLE_USER',
+          });
+        }
         navigate('/dashboard', { replace: true });
       } catch (err: unknown) {
         setIsProcessing(false);

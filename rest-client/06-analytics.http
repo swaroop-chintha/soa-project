@@ -1,0 +1,106 @@
+### ==============================================================================
+### Aegis Claims System - 06: Executive Analytics & Financial Reporting
+### Target: API Gateway (http://localhost:8080) -> Claim Service (Port 8082)
+### Note: Requires ROLE_ADMIN token.
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Authenticate Admin
+# @name adminAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+@adminToken = {{adminAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 1. Platform-wide 10 KPI Overview Analytics (GET /claims/analytics/overview)
+### Expected: 200 OK (Calculates total claims, pending, approved, payout, active policies)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/overview
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Claims Status Distribution Breakdown (GET /claims/analytics/status-distribution)
+### Expected: 200 OK (Returns count and percentage per ClaimStatus)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/status-distribution
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Monthly Claims Volume & Amount Trendline (GET /claims/analytics/trends)
+### Expected: 200 OK (Aggregated monthly historical series)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/trends
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Claim Amount Distribution Histogram (GET /claims/analytics/claim-amount-distribution)
+### Expected: 200 OK (Groups claims into INR tier brackets)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/claim-amount-distribution
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 5. Resolution & Processing Turnaround Time (GET /claims/analytics/processing-time)
+### Expected: 200 OK (Tracks SLA duration in days from submission to decision)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/processing-time
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 6. Claims Analytics Grouped by Policy Type (GET /claims/analytics/policy-analytics)
+### Expected: 200 OK (Categorizes volume by HEALTH, AUTO, LIFE, etc.)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/policy-analytics
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 7. Customer Growth Velocity (GET /claims/analytics/customer-growth)
+### Expected: 200 OK (Monthly customer acquisition trajectory)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/customer-growth
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 8. Financial Summary (GET /claims/analytics/financial-summary)
+### Expected: 200 OK (Total claimed vs total approved payout vs total rejected)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/financial-summary
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 9. Adjudication Decision Outcomes (GET /claims/analytics/decision-outcomes)
+### Expected: 200 OK (Approval vs rejection ratios with top reason codes)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/analytics/decision-outcomes
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 10. Negative: Customer Accessing Admin Analytics (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+GET {{baseUrl}}/claims/analytics/overview
+Authorization: Bearer {{customerAuth.response.body.token}}

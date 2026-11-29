@@ -1,0 +1,87 @@
+### ==============================================================================
+### Aegis Claims System - 00: Health, Discovery & Service Registry
+### Evaluator Demonstration: Microservice Discovery, Actuator Probes & AI Readiness
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+@eurekaUrl = http://localhost:9000
+@aiUrl = http://localhost:8090
+
+### ------------------------------------------------------------------------------
+### 1. Eureka Discovery Server Dashboard & App Registry (Port 9000)
+### Expected: 200 OK (Returns JSON array of registered applications)
+### ------------------------------------------------------------------------------
+GET {{eurekaUrl}}/eureka/apps
+Accept: application/json
+
+### ------------------------------------------------------------------------------
+### 2. API Gateway Actuator Health Check (Port 8080)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/actuator/health
+
+### ------------------------------------------------------------------------------
+### 3. Auth Service Direct Actuator Health (Port 8084)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8084/actuator/health
+
+### ------------------------------------------------------------------------------
+### 4. OTP Service Direct Actuator Health (Port 8089)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8089/actuator/health
+
+### ------------------------------------------------------------------------------
+### 5. Policy Service Instance 1 Health (Port 8081)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8081/actuator/health
+
+### ------------------------------------------------------------------------------
+### 6. Policy Service Instance 2 Health (Port 8088)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8088/actuator/health
+
+### ------------------------------------------------------------------------------
+### 7. Claim Service Instance 1 Health (Port 8082)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8082/actuator/health
+
+### ------------------------------------------------------------------------------
+### 8. Claim Service Instance 2 Health (Port 8085)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8085/actuator/health
+
+### ------------------------------------------------------------------------------
+### 9. Claim Service Instance 3 Health (Port 8086)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8086/actuator/health
+
+### ------------------------------------------------------------------------------
+### 10. Approval Service Instance 1 Health (Port 8083)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8083/actuator/health
+
+### ------------------------------------------------------------------------------
+### 11. Approval Service Instance 2 Health (Port 8087)
+### Expected: 200 OK -> {"status":"UP"}
+### ------------------------------------------------------------------------------
+GET http://localhost:8087/actuator/health
+
+### ------------------------------------------------------------------------------
+### 12. AI Orchestrator Health Check (Port 8090)
+### Expected: 200 OK -> {"status":"UP","service":"aegis-ai-orchestrator"}
+### ------------------------------------------------------------------------------
+GET {{aiUrl}}/health
+
+### ------------------------------------------------------------------------------
+### 13. AI Orchestrator Readiness Probe (Port 8090)
+### Expected: 200 OK -> {"status":"READY"}
+### ------------------------------------------------------------------------------
+GET {{aiUrl}}/ready

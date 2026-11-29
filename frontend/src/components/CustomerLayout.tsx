@@ -5,6 +5,7 @@ import { LogoIcon } from './LogoIcon';
 import { websocketService } from '../services/websocketService';
 import { ClaimEvent } from '../types/claim';
 import { ErrorBoundary } from './ErrorBoundary';
+import { AIChatWidget } from './ai-chat/AIChatWidget';
 import {
   Home,
   FileText,
@@ -450,6 +451,9 @@ export const CustomerLayout: React.FC<CustomerLayoutProps> = ({ children }) => {
               {children}
             </ErrorBoundary>
           </main>
+
+          {/* Role-Aware Intelligent AI Assistant Widget */}
+          <AIChatWidget />
         </div>
       </div>
     </div>

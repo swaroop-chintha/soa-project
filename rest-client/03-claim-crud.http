@@ -1,0 +1,153 @@
+### ==============================================================================
+### Aegis Claims System - 03: Claim Lifecycle, History & Decision Adjudication
+### Target: API Gateway (http://localhost:8080) -> Claim Service (Ports 8082, 8085, 8086)
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Authenticate Admin
+# @name adminAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+@adminToken = {{adminAuth.response.body.token}}
+
+### Authenticate Customer
+# @name customerAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+@customerToken = {{customerAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 1. Submit New Insurance Claim (POST /claims)
+### Expected: 201 Created (Requires ROLE_USER or ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+# @name submitClaim
+POST {{baseUrl}}/claims
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "policyId": 1,
+  "customerName": "user",
+  "claimAmount": 15000.00,
+  "description": "Emergency outpatient consultation and diagnostic tests",
+  "claimDate": "2026-11-20"
+}
+
+### Captured Claim ID & Claim Number
+@createdClaimId = {{submitClaim.response.body.id}}
+@claimNumber = {{submitClaim.response.body.claimNumber}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Retrieve All Claims (GET /claims)
+### Expected: 200 OK (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 3. Retrieve Customer's Own Claims (GET /claims/my)
+### Expected: 200 OK (Scoped to authenticated user)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/my
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 4. Retrieve Claim by ID (GET /claims/{id})
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/{{createdClaimId}}
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 5. Transition Claim Status to UNDER_REVIEW (PUT /claims/{id}/status)
+### Expected: 200 OK (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+PUT {{baseUrl}}/claims/{{createdClaimId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "UNDER_REVIEW",
+  "reason": "Admin assigned claim for adjuster investigation"
+}
+
+
+### ------------------------------------------------------------------------------
+### 6. Retrieve Claim Audit State History (GET /claims/{id}/history)
+### Expected: 200 OK (Returns chronological transitions: SUBMITTED -> UNDER_REVIEW)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/{{createdClaimId}}/history
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 7. Record Adjudication Decision & Payout (PUT /claims/{id}/decision)
+### Expected: 200 OK (Requires ROLE_ADMIN)
+### ------------------------------------------------------------------------------
+PUT {{baseUrl}}/claims/{{createdClaimId}}/decision
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "decisionStatus": "APPROVED",
+  "approvedAmount": 15000.00,
+  "reasonCode": "COVERED_MEDICAL_EXPENSE",
+  "customerExplanation": "The claimed medical tests are covered under Section 4 of your health policy.",
+  "internalAdminRemarks": "Verified diagnostic invoice against hospital network database."
+}
+
+
+### ------------------------------------------------------------------------------
+### 8. Retrieve Latest Claim Decision (GET /claims/{id}/decision)
+### Expected: 200 OK (Returns approved payout and justification)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/{{createdClaimId}}/decision
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 9. Retrieve Decision History (GET /claims/{id}/decision-history)
+### Expected: 200 OK
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/{{createdClaimId}}/decision-history
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 10. Negative: Customer Attempting to Record Decision (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+PUT {{baseUrl}}/claims/{{createdClaimId}}/decision
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "decisionStatus": "APPROVED",
+  "approvedAmount": 99999.00,
+  "reasonCode": "SELF_APPROVAL_ATTEMPT",
+  "customerExplanation": "Attempting unauthorized approval"
+}
+
+
+### ------------------------------------------------------------------------------
+### 11. Negative: Non-Existent Claim (Expected: 404 Not Found)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims/999999
+Authorization: Bearer {{adminToken}}

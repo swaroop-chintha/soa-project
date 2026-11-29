@@ -14,6 +14,7 @@ import { LoadingState } from '../components/LoadingState';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
 import { Button } from '../components/Button';
+import { AnimatedContent } from '../components/animations/AnimatedContent';
 import {
   FileText,
   ShieldCheck,
@@ -34,16 +35,20 @@ export const DashboardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (user?.role === 'ROLE_ADMIN') {
+      navigate('/admin/dashboard', { replace: true });
+      return;
+    }
     fetchDashboardData();
-  }, []);
+  }, [user, navigate]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
     setError(null);
     try {
       const [policiesData, claimsData] = await Promise.all([
-        policyService.getPolicies(),
-        claimService.getClaims(),
+        policyService.getMyPolicies(),
+        claimService.getMyClaims(),
       ]);
       setPolicies(Array.isArray(policiesData) ? policiesData : []);
       setClaims(Array.isArray(claimsData) ? claimsData : []);
@@ -125,6 +130,7 @@ export const DashboardPage: React.FC = () => {
       {/* 1. Welcome Page Header */}
       <PageHeader
         title={`Welcome back, ${user?.username || 'Customer'}`}
+        animateTitle
         subtitle="Manage your active insurance policies, track ongoing claims, and submit new reimbursement requests."
         actions={
           <div className="flex items-center gap-2.5">
@@ -150,37 +156,43 @@ export const DashboardPage: React.FC = () => {
 
       {/* 2. Small Summary Cards (Supported by real API data) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        <SummaryCard
-          title="Ongoing Claims"
-          value={ongoingClaims.length}
-          subtitle={
-            ongoingClaims.length > 0
-              ? `${ongoingClaims.length} active in adjudication lifecycle`
-              : 'No claims currently in progress'
-          }
-          icon={FileText}
-          onClick={() => navigate('/claims')}
-        />
+        <AnimatedContent delay={0}>
+          <SummaryCard
+            title="Ongoing Claims"
+            value={ongoingClaims.length}
+            subtitle={
+              ongoingClaims.length > 0
+                ? `${ongoingClaims.length} active in adjudication lifecycle`
+                : 'No claims currently in progress'
+            }
+            icon={FileText}
+            onClick={() => navigate('/claims')}
+          />
+        </AnimatedContent>
 
-        <SummaryCard
-          title="Active Policies"
-          value={activePolicies.length}
-          subtitle={`Across ${policies.length} total lifetime registered policies`}
-          icon={ShieldCheck}
-          onClick={() => navigate('/policies')}
-        />
+        <AnimatedContent delay={60}>
+          <SummaryCard
+            title="Active Policies"
+            value={activePolicies.length}
+            subtitle={`Across ${policies.length} total lifetime registered policies`}
+            icon={ShieldCheck}
+            onClick={() => navigate('/policies')}
+          />
+        </AnimatedContent>
 
-        <SummaryCard
-          title="Next Policy Renewal"
-          value={nextRenewalPolicy ? nextRenewalPolicy.endDate : 'None'}
-          subtitle={
-            nextRenewalPolicy
-              ? `${nextRenewalPolicy.policyNumber} (${nextRenewalPolicy.policyType})`
-              : 'All registered policies up to date'
-          }
-          icon={Calendar}
-          onClick={() => navigate('/policies')}
-        />
+        <AnimatedContent delay={120}>
+          <SummaryCard
+            title="Next Policy Renewal"
+            value={nextRenewalPolicy ? nextRenewalPolicy.endDate : 'None'}
+            subtitle={
+              nextRenewalPolicy
+                ? `${nextRenewalPolicy.policyNumber} (${nextRenewalPolicy.policyType})`
+                : 'All registered policies up to date'
+            }
+            icon={Calendar}
+            onClick={() => navigate('/policies')}
+          />
+        </AnimatedContent>
       </div>
 
       {/* 3. Action Needed Section (Only shown when supported by genuine data) */}

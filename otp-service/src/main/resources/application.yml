@@ -1,0 +1,70 @@
+server:
+  port: ${PORT:8089}
+
+spring:
+  application:
+    name: otp-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authdb}}
+    driver-class-name: org.postgresql.Driver
+    username: ${DATABASE_USERNAME:vybhavswaroop}
+    password: ${DATABASE_PASSWORD:us2005VV#}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 10000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${MAIL_USERNAME:${SMTP_USERNAME:vybhavswaroop.chintha@gmail.com}}
+    password: ${MAIL_APP_PASSWORD:${SMTP_PASSWORD:}}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: false
+          connectiontimeout: 3000
+          timeout: 3000
+          writetimeout: 3000
+
+jwt:
+  secret: ${JWT_SECRET:d41d8cd98f00b204e9800998ecf8427e_aegis_secure_jwt_secret_key_2026_spring_boot_3_3_4}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:9000/eureka/}
+    registry-fetch-interval-seconds: 3
+  instance:
+    instance-id: ${spring.application.name}:${server.port}
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 3
+    lease-expiration-duration-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+  health:
+    mail:
+      enabled: false
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSS} %-5level [%X{correlationId:-NO_CORR}] [port:${server.port}] [%thread] %logger{36} : %msg%n"
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.aegis.otp: ${LOG_LEVEL_APP:INFO}

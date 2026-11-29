@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import { SplitText } from './animations/SplitText';
 
 export interface BreadcrumbItem {
   label: string;
@@ -14,6 +15,7 @@ interface PageHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
   actions?: React.ReactNode;
   badge?: React.ReactNode;
+  animateTitle?: boolean;
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
@@ -22,6 +24,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   breadcrumbs,
   actions,
   badge,
+  animateTitle = false,
 }) => {
   return (
     <div className="mb-6 sm:mb-8">
@@ -56,7 +59,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl sm:text-[30px] font-bold text-[#30264A] tracking-tight leading-tight">
-            {title}
+            {animateTitle ? <SplitText text={title} delay={25} /> : title}
           </h1>
           {badge && <div className="shrink-0">{badge}</div>}
         </div>

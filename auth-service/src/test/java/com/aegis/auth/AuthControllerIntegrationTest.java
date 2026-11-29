@@ -32,6 +32,14 @@ class AuthControllerIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.aegis.auth.repository.UserRepository userRepository;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        userRepository.findByUsername("alicesmith").ifPresent(userRepository::delete);
+    }
+
     @Test
     @DisplayName("1. Valid admin login -> 200 OK with JWT token and ROLE_ADMIN")
     void testAdminLogin_Success() throws Exception {

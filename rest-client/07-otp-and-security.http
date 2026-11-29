@@ -1,0 +1,118 @@
+### ==============================================================================
+### Aegis Claims System - 07: OTP Lifecycle & Role-Based Access Control (RBAC)
+### Target: API Gateway (http://localhost:8080) -> OTP Service & Security Filters
+### ==============================================================================
+
+@baseUrl = http://localhost:8080
+
+### Authenticate Customer
+# @name customerAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}
+
+@customerToken = {{customerAuth.response.body.token}}
+
+### Authenticate Admin
+# @name adminAuth
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+@adminToken = {{adminAuth.response.body.token}}
+
+
+### ------------------------------------------------------------------------------
+### 1. Generate OTP MFA Challenge (POST /otp/generate)
+### Expected: 200 OK -> returns challengeId, maskedEmail, and 5-min expiry
+### ------------------------------------------------------------------------------
+# @name otpGen
+POST {{baseUrl}}/otp/generate
+Content-Type: application/json
+
+{
+  "email": "maheshpavan811@gmail.com",
+  "username": "dba_pavan"
+}
+
+@otpChallengeId = {{otpGen.response.body.challengeId}}
+
+
+### ------------------------------------------------------------------------------
+### 2. Resend OTP MFA Challenge (POST /otp/resend)
+### Expected: 200 OK (Enforces 60-second cooldown period)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/otp/resend
+Content-Type: application/json
+
+{
+  "challengeId": "{{otpChallengeId}}"
+}
+
+
+### ------------------------------------------------------------------------------
+### 3. Verify OTP Code (POST /otp/verify)
+### Expected: 200 OK (or 401 if incorrect OTP supplied)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/otp/verify
+Content-Type: application/json
+
+{
+  "challengeId": "{{otpChallengeId}}",
+  "otpCode": "123456"
+}
+
+
+### ------------------------------------------------------------------------------
+### 4. RBAC Check 1: Missing JWT Token (Expected: 401 Unauthorized)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims
+
+
+### ------------------------------------------------------------------------------
+### 5. RBAC Check 2: Invalid / Tampered JWT Signature (Expected: 401 Unauthorized)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims
+Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.tamperedPayload.invalidSignature
+
+
+### ------------------------------------------------------------------------------
+### 6. RBAC Check 3: Role Escalation - Customer Calling Admin API (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/claims
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 7. RBAC Check 4: Role Escalation - Customer Calling Policy Management (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+DELETE {{baseUrl}}/policies/1
+Authorization: Bearer {{customerToken}}
+
+
+### ------------------------------------------------------------------------------
+### 8. RBAC Check 5: Role Escalation - Admin Calling DBA Governance API (Expected: 403 Forbidden)
+### ------------------------------------------------------------------------------
+GET {{baseUrl}}/dba/audit-logs
+Authorization: Bearer {{adminToken}}
+
+
+### ------------------------------------------------------------------------------
+### 9. Rate Limiting Check: Rapid Repeated Auth Requests
+### Target: /auth/login (Enforces 30 req/min Gateway limit)
+### ------------------------------------------------------------------------------
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "user",
+  "password": "user123"
+}

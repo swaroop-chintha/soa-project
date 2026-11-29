@@ -19,6 +19,12 @@ public class JwtServerAuthenticationConverter implements ServerAuthenticationCon
 
         if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
             String token = authHeader.substring(BEARER_PREFIX.length()).trim();
+            if (token.startsWith("\"") && token.endsWith("\"") && token.length() > 1) {
+                token = token.substring(1, token.length() - 1).trim();
+            }
+            if (token.startsWith("'") && token.endsWith("'") && token.length() > 1) {
+                token = token.substring(1, token.length() - 1).trim();
+            }
             if (!token.isEmpty()) {
                 return Mono.just(new UsernamePasswordAuthenticationToken(token, token));
             }

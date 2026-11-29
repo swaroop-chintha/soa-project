@@ -4,13 +4,147 @@ import {
   ClaimRequest,
   ClaimStatus,
   ClaimStatusHistory,
-  ApprovalResponse
+  ApprovalResponse,
+  ClaimDecision,
+  ClaimDecisionRequest
 } from '../types/claim';
 import { Policy } from '../types/policy';
 
 export const claimService = {
   async getClaims(): Promise<Claim[]> {
     const response = await api.get<Claim[]>('/claims');
+    return response.data;
+  },
+
+  async getMyClaims(): Promise<Claim[]> {
+    const response = await api.get<Claim[]>('/claims/my');
+    return response.data;
+  },
+
+  async getAnalyticsOverview(params?: { dateRange?: string; category?: string; status?: string }): Promise<{
+    totalRegisteredCustomers: number;
+    totalActivePolicies: number;
+    totalClaims: number;
+    pendingClaims: number;
+    activeClaims: number;
+    submittedClaims: number;
+    policyValidatedClaims: number;
+    underReviewClaims: number;
+    approvedClaims: number;
+    rejectedClaims: number;
+    totalClaimedAmount: number;
+    totalApprovedAmount: number;
+    totalRejectedAmount: number;
+    approvalRate: number;
+    rejectionRate: number;
+    averageClaimAmount: number;
+    averageApprovedAmount: number;
+    currency: string;
+  }> {
+    const response = await api.get('/claims/analytics/overview', { params });
+    return response.data;
+  },
+
+  async getStatusDistribution(params?: { dateRange?: string }): Promise<Array<{
+    status: string;
+    count: number;
+    percentage: number;
+  }>> {
+    const response = await api.get('/claims/analytics/status-distribution', { params });
+    return response.data;
+  },
+
+  async getTrends(params?: { dateRange?: string }): Promise<Array<{
+    period: string;
+    totalClaims: number;
+    approved: number;
+    rejected: number;
+    pending: number;
+    totalAmount: number;
+    approvedAmount: number;
+    rejectedAmount: number;
+  }>> {
+    const response = await api.get('/claims/analytics/trends', { params });
+    return response.data;
+  },
+
+  async getClaimAmountDistribution(): Promise<Array<{
+    tier: string;
+    count: number;
+    range: string;
+  }>> {
+    const response = await api.get('/claims/analytics/claim-amount-distribution');
+    return response.data;
+  },
+
+  async getProcessingTime(): Promise<{
+    submissionToValidationHours: number;
+    validationToReviewHours: number;
+    reviewToDecisionHours: number;
+    totalProcessingHours: number;
+    stages: Array<{ stage: string; hours: number }>;
+  }> {
+    const response = await api.get('/claims/analytics/processing-time');
+    return response.data;
+  },
+
+  async getPolicyAnalytics(): Promise<{
+    categoryDistribution: Array<{ category: string; count: number }>;
+    renewals: Array<{ status: string; count: number }>;
+    premiumVsCoverage: Array<{ category: string; coverage: number; premium: number }>;
+  }> {
+    const response = await api.get('/claims/analytics/policy-analytics');
+    return response.data;
+  },
+
+  async getCustomerGrowth(): Promise<{
+    customerPolicyDistribution: Array<{ group: string; customers: number }>;
+    registrationGrowth: Array<{ period: string; newRegistrations: number; cumulativeCustomers: number }>;
+  }> {
+    const response = await api.get('/claims/analytics/customer-growth');
+    return response.data;
+  },
+
+  async getFinancialSummary(params?: { dateRange?: string }): Promise<{
+    totalClaimed: number;
+    totalApproved: number;
+    totalRejected: number;
+    totalPendingLiability: number;
+    averageClaimAmount: number;
+    averageApprovedAmount: number;
+    currency: string;
+  }> {
+    const response = await api.get('/claims/analytics/financial-summary', { params });
+    return response.data;
+  },
+
+  async getDecisionOutcomes(): Promise<{
+    totalDecisions: number;
+    approved: number;
+    partiallyApproved: number;
+    rejected: number;
+    reasonsBreakdown: Array<{ reason: string; count: number }>;
+  }> {
+    const response = await api.get('/claims/analytics/decision-outcomes');
+    return response.data;
+  },
+
+  async getClaimDecision(claimId: number): Promise<ClaimDecision | null> {
+    try {
+      const response = await api.get<ClaimDecision>(`/claims/${claimId}/decision`);
+      return response.data || null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  async getClaimDecisionHistory(claimId: number): Promise<ClaimDecision[]> {
+    const response = await api.get<ClaimDecision[]>(`/claims/${claimId}/decision-history`);
+    return response.data || [];
+  },
+
+  async submitClaimDecision(claimId: number, decision: ClaimDecisionRequest): Promise<ClaimDecision> {
+    const response = await api.put<ClaimDecision>(`/claims/${claimId}/decision`, decision);
     return response.data;
   },
 
