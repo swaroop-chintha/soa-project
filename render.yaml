@@ -8,8 +8,9 @@
 #   - Aiven Managed PostgreSQL (External cluster with TLSv1.3 SSL enforced)
 #
 # Automation Highlights:
-#   - Environment Groups ("aegis-production-shared") deduplicate shared config
-#     (DB host/port/user/ssl, Eureka URL, JWT secret, mail credentials).
+#   - Top-level `envVarGroups` ("aegis-production-shared") defines shared config.
+#   - Services inherit shared variables via `- fromGroup: aegis-production-shared`
+#     inside each service's `envVars` list (official Render Blueprint syntax).
 #   - All sensitive secrets use `sync: false` so Render prompts during Apply
 #     without exposing credentials in Git.
 #   - All database connections explicitly map to the verified Aiven databases:
@@ -21,7 +22,7 @@
 # =============================================================================
 
 # =============================================================================
-# SHARED ENVIRONMENT GROUPS
+# TOP-LEVEL ENVIRONMENT VARIABLE GROUPS
 # =============================================================================
 envVarGroups:
   - name: aegis-production-shared
@@ -114,9 +115,8 @@ services:
     dockerContext: ./auth-service
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8084"
       - key: DB_NAME
@@ -157,9 +157,8 @@ services:
     dockerContext: ./otp-service
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8089"
       - key: DB_NAME
@@ -180,9 +179,8 @@ services:
     dockerContext: ./policy-service
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8081"
       - key: DB_NAME
@@ -211,9 +209,8 @@ services:
     dockerContext: ./claim-service
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8082"
       - key: DB_NAME
@@ -269,9 +266,8 @@ services:
     dockerContext: ./approval-service
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8083"
       - key: DB_NAME
@@ -290,9 +286,8 @@ services:
     dockerContext: ./api-gateway
     plan: starter
     region: oregon
-    envVarGroups:
-      - aegis-production-shared
     envVars:
+      - fromGroup: aegis-production-shared
       - key: PORT
         value: "8080"
       - key: CORS_ALLOWED_ORIGINS
